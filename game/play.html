@@ -27,6 +27,9 @@ html, body { height: 100%; margin: 0; background: var(--ink); color: var(--paper
 #vignette { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s;
   background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.85) 100%); }
 #vignette.on { opacity: 1; }
+#fade { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #000; transition: opacity .3s; z-index: 4; }
+#fade.on { opacity: 1; }
+#fade.flash { background: #fff; transition: none; }
 #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0;
   background: radial-gradient(ellipse at center, transparent 50%, rgba(224,52,42,.55) 100%); }
 
@@ -144,6 +147,8 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 #dlgNext { font: 600 13px var(--ui); color: var(--dim); letter-spacing: .2em; }
 .stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 24px; text-align: left; font: 600 18px var(--ui); width: min(320px, 100%); margin: 0 auto; font-variant-numeric: tabular-nums; }
 .stats span:nth-child(odd) { color: var(--dim); }
+#win.tbc h2 { font-size: clamp(40px, 9vw, 76px); color: var(--paper); text-shadow: 0 0 8px #fff, 0 0 28px var(--cap), 0 0 60px var(--cap); }
+#win.tbc .rank { font-size: 48px; }
 .rank { font: 400 72px/1 var(--display); color: var(--amber); text-shadow: 0 0 24px var(--amber); }
 @media (prefers-reduced-motion: reduce) { .bar.focus.full { animation: none; } }
 </style>
@@ -151,6 +156,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 <div id="game"></div>
 <div id="vignette"></div>
 <div id="hurt"></div>
+<div id="fade"></div>
 
 <div id="hud" hidden>
   <div class="tl">
@@ -211,7 +217,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 </div>
 <div class="screen" id="win" hidden>
   <div class="card">
-    <div class="eyebrow">Mission complete</div>
+    <div class="eyebrow" id="winEyebrow">Mission complete</div>
     <h2 id="winTitle"></h2>
     <div class="rank" id="rank">A</div>
     <div class="stats" id="stats"></div>
@@ -224,6 +230,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 <script src="missions/mission01.js"></script>
 <script src="missions/mission02.js"></script>
 <script src="missions/mission03.js"></script>
+<script src="missions/mission04.js"></script>
 <script>
 (function () {
 'use strict';
@@ -267,7 +274,7 @@ function textSprite(text, color, h) {
 
 // ================================================================== level build
 let MN = 0, D = null, G = null;
-let colliders = [], explosives = [], walkRects = [], neonLights = [], propsByName = {}, nav = null;
+let colliders = [], explosives = [], walkRects = [], neonLights = [], propsByName = {}, nav = null, fireMeshes = [], finaleMeshes = [];
 const WALL_H = 1.3, WT = 0.3;
 const glassMat = new THREE.MeshLambertMaterial({ color: 0x6fd0ff, transparent: true, opacity: 0.22, emissive: 0x103040 });
 function buildLevel(n) {
@@ -300,6 +307,11 @@ function buildLevel(n) {
     if (name === 'Card table') box(w*0.8, 0.02, d*0.7, 0x2f8a55, x, h+0.01, z, level, false);
   }
   for (const [x1,z1,x2,z2,c] of (D.markings || [])) box(Math.abs(x2-x1)+0.2, 0.03, Math.abs(z2-z1)+0.2, c, (x1+x2)/2, 0.02, (z1+z2)/2, level, false);
+  fireMeshes = [];
+  for (const [x1,z1,x2,z2] of (G.fires || [])) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x2-x1, z2-z1), new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.rotation.x = -Math.PI/2; m.position.set((x1+x2)/2, 0.06, (z1+z2)/2); level.add(m); fireMeshes.push(m);
+  }
   for (const [t,c,h,x,y,z] of (G.signs || [])) { const s = textSprite(t, c, h); s.position.set(x,y,z); level.add(s); }
   const k = G.lightScale || 1/30;
   neonLights = D.lights.map(([n,x,y,z,c,I,d,kind]) => { const p = new THREE.PointLight(c, I*k, d*1.1, 1.6); p.position.set(x,y,z); p.userData = { base: I*k, kind }; scene.add(p); return p; });
@@ -587,7 +599,8 @@ function setupLevel(full) {
   dropped.forEach(d => { level.remove(d.mesh); colliders.splice(colliders.indexOf(d.col), 1); }); dropped = [];
   explosives.forEach(c => { c.alive = true; c.hp = 40; c.prop.visible = true; });
   if (car) { car.col.off = false; car.col.prop.visible = true; car.col.prop.position.x = car.x0; }
-  car = null; flags = {};
+  car = null; flags = full ? {} : { danny: flags.danny };
+  finaleMeshes.forEach(m => scene.remove(m)); finaleMeshes = []; $('fade').className = '';
   if (full) {
     enemies.forEach(clearEnemy); enemies = [];
     pickups.forEach(p => scene.remove(p.mesh)); pickups = [];
@@ -596,7 +609,7 @@ function setupLevel(full) {
     checkpoint = { zone: 1, x: D.ash.x, z: D.ash.z }; stats = { t:0, kills:0, shots:0, hits:0, taken:0, deaths:0 };
     resetInventory(); P.focus = 60;
   } else {
-    enemies = enemies.filter(e => { if (e.zone >= checkpoint.zone || e.kind) { clearEnemy(e); return false; } return true; });
+    enemies = enemies.filter(e => { if (e.zone >= checkpoint.zone) { clearEnemy(e); return false; } return true; });
     enemies.forEach(e => { if (e.alive && !e.hidden) { e.active = false; e.x = e.def[2]; e.z = e.def[3]; } });
     for (const z of [...zoneSeen]) if (z >= checkpoint.zone) zoneSeen.delete(z);
     firedEvents = new Set(); stats.deaths++;
@@ -607,7 +620,7 @@ function setupLevel(full) {
   const have = new Set(enemies.map(e => e.id));
   for (const d of D.enemies) {
     if (d[1] === 'spawn' || have.has(d[0])) continue;
-    if (!full && d[4] < checkpoint.zone && !(G.bosses || {})[d[0]]) continue;
+    if (!full && d[4] < checkpoint.zone) continue;
     const e = spawnEnemy(d); enemies.push(e);
     if (G.delayed && G.delayed[e.id]) { hideEnemy(e, true); e.delay = G.delayed[e.id]; }
     if (G.radio && G.radio.loud.includes(e.id)) hideEnemy(e, true);
@@ -621,6 +634,7 @@ function setupLevel(full) {
     else { n.root.scale.set(1, .82, 1); n.root.rotation.y = Math.PI; }
     npcs.push(n);
   }
+  const danny = npcs.find(n => /danny/i.test(n.name)); if (danny && flags.danny) danny.root.position.set(checkpoint.x + 1, 0, checkpoint.z + 1);
   Object.assign(P, { x: checkpoint.x, z: checkpoint.z, hp: 100, jump: null, y: 0, vx: 0, vz: 0, inv: 1, reload: 0, aimA: Math.PI, freeBT: 0 });
   bt = false; deadEye = null; timeScale = 1; bossRef = null; endingT = -1; endKind = 'normal';
   $('bossbar').hidden = true; $('timer').textContent = ''; setObjective(''); camPos.set(P.x, 18, P.z + 10);
@@ -840,7 +854,8 @@ function killEnemy(e) {
     if (drop[0] === 'flak') makePickup('Flak plate', px, pz, 'flak');
     else makePickup(WEAPONS[drop[0]].name, px, pz, 'weapon', { w: drop[0], ammo: drop[1] });
   }
-  if (e.kind === 'brutus') { $('bossbar').hidden = true; toast(e.bname + ' DOWN'); endMission('normal', 1.6); }
+  if (e.kind === 'brutus') { $('bossbar').hidden = true; toast(e.bname + ' DOWN');
+    if (G.bossScene && G.bossScene.id === e.id) after(1.4, () => startScene(G.bossScene)); else endMission('normal', 1.6); }
   if (e.kind === 'kane') { $('bossbar').hidden = true; $('timer').textContent = ''; toast('KANE IS DOWN'); e.kneel = true; endMission('normal', 1.6); }
 }
 function explode(c) {
@@ -881,6 +896,52 @@ function checkZones() {
   });
 }
 
+// ---------- stairs between floors (fade, then teleport)
+function checkStairs() {
+  if (flags.stairT > stats.t) return;
+  for (const st of (G.stairs || [])) {
+    if (!inRect(st.rect)) continue;
+    if (st.requires && !flags[st.requires]) { if (!(flags.lockT > stats.t)) { flags.lockT = stats.t + 3; toast(st.locked || 'LOCKED'); } return; }
+    flags.stairT = stats.t + 1.2; $('fade').classList.add('on'); P.vx = P.vz = 0;
+    after(0.32, () => {
+      P.x = st.to[0]; P.z = st.to[1]; P.jump = null; P.y = 0; camPos.set(P.x, camPos.y, P.z + 9.5);
+      const d = npcs.find(n => /danny/i.test(n.name)); if (d && flags.danny) d.root.position.set(P.x + 1.2, 0, P.z + 0.8);
+      bullets.forEach(b => { b.alive = false; b.mesh.visible = false; });
+      $('fade').classList.remove('on'); subtitle(st.label.toUpperCase(), 2);
+    });
+    return;
+  }
+}
+// ---------- fire zones: hurt while you stand in them (not while airborne)
+function updateFires(rdt) {
+  const F = G.fires || []; if (!F.length) return;
+  for (const [x1,z1,x2,z2] of F) if (Math.random() < 0.5) spark(x1 + Math.random()*(x2-x1), 0.2, z1 + Math.random()*(z2-z1), Math.random() < .5 ? 0xff7a20 : 0xffc040, 1, 2.5);
+  if (P.y < 0.3 && F.some(r => inRect(r))) { P.burn = (P.burn || 0) + rdt; if (P.burn > 0.35) { P.burn = 0; P.inv = 0; hurtPlayer(6); toast('FIRE'); } } else P.burn = 0;
+}
+// ---------- Danny follows Ash once you've found him
+function updateFollower(rdt) {
+  if (!flags.danny) return; const n = npcs.find(n => /danny/i.test(n.name)); if (!n) return;
+  const tx = P.x - Math.sin(P.aimA) * 1.5, tz = P.z - Math.cos(P.aimA) * 1.5, p = n.root.position;
+  const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+  if (d > 14) { p.set(tx, 0, tz); return; }
+  if (d > 0.3) { const sp = Math.min(d * 3, 7.5) * rdt; const o = { x: p.x + dx/d*sp, z: p.z + dz/d*sp }; circleResolve(o, 0.35); p.x = o.x; p.z = o.z; n.root.rotation.y = Math.atan2(dx, dz);
+    n.walk = (n.walk || 0) + sp * 3; n.legs[0].rotation.x = Math.sin(n.walk) * 0.5; n.legs[1].rotation.x = -Math.sin(n.walk) * 0.5; }
+}
+// ---------- mid-mission scene (dialogue, then back to play)
+function startScene(sc) {
+  if (state !== 'play') return;
+  state = 'dialog'; flags.scene = sc; dlgLines = sc.lines; dlg = 0; choosing = false;
+  $('dlgChoices').hidden = true; $('dlgNext').hidden = false;
+  const npc = npcs.find(n => /danny/i.test(n.name)) || npcs[0]; if (npc) npc.root.rotation.y = Math.atan2(P.x - npc.root.position.x, P.z - npc.root.position.z);
+  show('dialog'); setLine();
+}
+function beam(ax, ay, az, bx, by, bz) {
+  const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz), L = a.distanceTo(b);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, L, 6), new THREE.MeshBasicMaterial({ color: 0x3fff7a, transparent: true, opacity: 0.85 }));
+  m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); scene.add(m);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0x7aff9a })); dot.position.copy(b); scene.add(dot);
+  finaleMeshes.push(m, dot);
+}
 // ---------- Mission 1: the getaway car
 function startCarTimer() {
   const col = propsByName[G.end.car]; if (!col) return;
@@ -1120,7 +1181,11 @@ function step(rdt) {
     else { subtitle((G.collectibles || {})[p.name] || p.name, 5); toast('FOUND: ' + p.name.toUpperCase()); }
     p.taken = true; scene.remove(p.mesh); sfx('h');
   }
-  checkZones(); updateCar(rdt);
+  checkZones(); updateCar(rdt); checkStairs(); updateFires(rdt); updateFollower(rdt);
+  if (G.end && G.end.kind === 'cliffhanger' && !flags.ended && flags.danny && zoneSeen.has(G.end.zone)) {
+    if (!flags.edgeTold && !enemies.some(e => e.alive && !e.hidden && e.zone === G.end.zone)) { flags.edgeTold = true; setObjective('Get Danny to the fire escape'); subtitle('Roof clear. The fire escape is on the north edge.'); }
+    if (flags.edgeTold && inRect(G.end.rect)) endMission('cliffhanger', 0.4);
+  }
   // radio call (M2): the booth guard warns the stacks if you give him 4 seconds
   if (radio && !radio.done && !radio.cut) {
     const g = enemies.find(e => e.id === G.radio.id);
@@ -1198,6 +1263,7 @@ function render(rdt) {
     if (k === 'flicker') l.intensity = l.userData.base * (Math.random() < 0.05 ? 0.2 : 1);
     if (k === 'neon') l.intensity = l.userData.base * (0.9 + Math.sin(stats.t * 9) * 0.06);
     if (k === 'police') l.color.setHex(Math.sin(stats.t * 6) > 0 ? 0x3050ff : 0xff2030); }
+  for (const m of fireMeshes) m.material.opacity = 0.32 + Math.random() * 0.2;
   moon.position.set(P.x - 8, 20, P.z + 10); moon.target.position.set(P.x, 0, P.z);
   $('hpFill').style.transform = `scaleX(${P.hp / 100})`; $('focusFill').style.transform = `scaleX(${P.focus / 100})`;
   $('focusBar').classList.toggle('full', P.focus >= 100); $('bDead').classList.toggle('ready', P.focus >= 100); $('bBT').classList.toggle('on', bt);
@@ -1239,16 +1305,35 @@ function die() {
 let dlgLines = [], dlg = 0, choosing = false;
 function startDialog() {
   state = 'dialog'; dlg = 0; choosing = false; $('dlgChoices').hidden = true; $('dlgNext').hidden = false;
-  dlgLines = endKind === 'escaped' ? (G.escaped || []) : (G.dialogue || []);
+  dlgLines = endKind === 'escaped' ? (G.escaped || []) : endKind === 'cliffhanger' ? G.finale.lines : (G.dialogue || []);
   const npc = npcs.find(n => !/wife|daughter/i.test(n.name)); if (npc) npc.root.rotation.y = Math.atan2(P.x - npc.root.position.x, P.z - npc.root.position.z);
   if (!dlgLines.length) { finish(); return; }
   show('dialog'); setLine();
 }
-function setLine() { $('dlgWho').textContent = dlgLines[dlg][0]; $('dlgLine').textContent = dlgLines[dlg][1]; }
+function setLine() {
+  $('dlgWho').textContent = dlgLines[dlg][0]; $('dlgLine').textContent = dlgLines[dlg][1];
+  if (endKind === 'cliffhanger' && !flags.scene && dlg === G.finale.laserAt && !finaleMeshes.length) {
+    const d = npcs.find(n => /danny/i.test(n.name)), [f1, f2] = G.finale.from;
+    beam(f1[0], 7, f1[1], P.x, 1.35, P.z);
+    if (d) beam(f2[0], 7, f2[1], d.root.position.x, 1.35, d.root.position.z);
+    sfx('h');
+  }
+}
 function nextLine() {
   if (choosing) return;
   dlg++;
   if (dlg < dlgLines.length) { setLine(); return; }
+  if (flags.scene) { // mid-mission scene over: back to the fight
+    const sc = flags.scene; flags.scene = null; flags[sc.flag] = true;
+    state = 'play'; show(null); last = performance.now(); setObjective(sc.objective); subtitle(sc.sub, 5); return;
+  }
+  if (endKind === 'cliffhanger') { // gunshot, white flash, cut to black
+    state = 'cut'; show(null); $('hud').hidden = true; $('touch').hidden = true; sfx('x'); shake = 0;
+    const f = $('fade'); f.className = 'flash on';
+    setTimeout(() => { f.className = 'on'; }, 90);
+    setTimeout(() => { finish(); }, 1500);
+    return;
+  }
   if (endKind === 'normal' && G.choice && !flags.chosen) {
     choosing = true; flags.chosen = true; $('dlgWho').textContent = ''; $('dlgLine').textContent = G.choice.prompt; $('dlgNext').hidden = true;
     const box_ = $('dlgChoices'); box_.innerHTML = ''; box_.hidden = false;
@@ -1268,12 +1353,14 @@ function finish() {
   let score = (stats.t < 300 ? 2 : stats.t < 540 ? 1 : 0) + (acc > 40 ? 2 : acc > 25 ? 1 : 0) + (stats.deaths === 0 ? 2 : stats.deaths < 3 ? 1 : 0);
   if (endKind === 'escaped') score -= 2;
   const rank = score >= 6 ? 'S' : score >= 4 ? 'A' : score >= 2 ? 'B' : 'C';
-  $('rank').textContent = rank; $('winTitle').textContent = G.title + (endKind === 'escaped' ? ' (Kane escaped)' : '');
+  const tbc = endKind === 'cliffhanger'; $('win').classList.toggle('tbc', tbc);
+  $('winEyebrow').textContent = tbc ? G.title + ' · mission complete' : 'Mission complete';
+  $('rank').textContent = rank; $('winTitle').textContent = tbc ? 'To be continued…' : G.title + (endKind === 'escaped' ? ' (Kane escaped)' : '');
   const best = store.get('ab_rank_' + MN); if (!best || 'SABC'.indexOf(rank) < 'SABC'.indexOf(best)) store.set('ab_rank_' + MN, rank);
   $('stats').innerHTML = `<span>Time</span><span>${mins}:${String(secs).padStart(2, '0')}</span><span>Kills</span><span>${stats.kills}</span>`
     + `<span>Accuracy</span><span>${acc}%</span><span>Damage taken</span><span>${Math.round(stats.taken)}</span><span>Retries</span><span>${stats.deaths}</span>`
     + (flags.choiceMade ? `<span>Kane</span><span>${/spare/i.test(flags.choiceMade) ? 'Spared' : 'Finished'}</span>` : '');
-  $('nextText').textContent = 'Next: ' + (G.next || '');
+  $('nextText').textContent = 'Next: ' + (G.next || ''); setTimeout(() => $('fade').className = '', 50);
   $('nextBtn').hidden = !MISSIONS[MN + 1];
   renderMissionList();
 }
@@ -1310,7 +1397,7 @@ function boot() {
   renderMissionList(); show('title');
   requestAnimationFrame(frame);
 }
-window.__game = { jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; }, get flags() { return flags; } };
+window.__game = { get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>

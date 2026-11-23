@@ -1,6 +1,6 @@
 # Ash Bridge: playable prototype
 
-`play.html` is the whole game: a mission-select screen and Missions 1–3. It runs on phones (touch twin-stick) and desktop (keyboard and mouse).
+`play.html` is the whole game: a mission-select screen and Missions 1–4. It runs on phones (touch twin-stick) and desktop (keyboard and mouse).
 Open it in a browser. It loads three.js r149 from jsDelivr, so it needs internet access.
 
 ```
@@ -9,7 +9,8 @@ game/
 └── missions/
     ├── mission01.js     Blood on the Welcome Mat  (house → street, getaway car)
     ├── mission02.js     Iron Rain                 (gate → chop-shop → stacks → Kane at Pier 9)
-    └── mission03.js     Neon & Velvet             (alley → kitchen → casino → Brutus)
+    ├── mission03.js     Neon & Velvet             (alley → kitchen → casino → Brutus)
+    └── mission04.js     Sins of the Brother       (burning tenement → Silas → roof → to be continued)
 ```
 Each mission file holds **both** the level layout (read by the greybox viewers in `levels/`) and the gameplay settings (`zones`, `game`).
 Edit a layout once and the blockout viewer and the game both change.
@@ -62,11 +63,12 @@ Edit a layout once and the blockout viewer and the game both change.
 | Kane (scripted) | 1 | Can't be damaged. Fires suppressing bursts and leaves in the car after 20 s. The mission ends when the car is gone and the street is clear. |
 | **Kane, "The Ferryman"** | 2 | Front plates block 70% of damage; the glowing back canister takes 160%. **P1:** Toll Sweep (fan telegraph, then a 2 s sweep), Hook Throw (pulls you in), whistles for backup. **P2:** crane container drops on 5 zones that change the cover, plus charges. **P3:** runs for the boat with a 45 s timer and bodyguards while the fuel drums explode. Downed → Spare / Finish. Escaped → the mission still completes, with a lower rank. |
 | **Brutus** | 3 | Armoured twin-barrel shotgun, charge telegraph, enraged below 50%. |
+| **Silas** | 4 | Same kit as Brutus (1,300 HP). His death triggers Danny's scene instead of ending the mission. |
 
 ## Adding a mission
 1. Copy a `missions/missionNN.js` file. Set the layout arrays (`floors`, `walls`, `props`, `enemies`, `pickups`, `lights`, `path`), `zones`, and `game` (title, brief, bosses, end condition, dialogue).
 2. Add a `<script src="missions/missionNN.js">` line to `play.html`. It shows up on the mission-select screen automatically.
-3. Optional settings in `game`: `quietZones`, `events` (subtitle, forced Bullet Time, give Focus), `delayed` spawns, a `radio` call that unlocks extra enemies, `signs`, `collectibles` text, and `lightScale`.
+3. Optional settings in `game`: `quietZones`, `events` (subtitle, forced Bullet Time, give Focus), `delayed` spawns, a `radio` call that unlocks extra enemies, `signs`, `collectibles` text, `lightScale`, `loadout`, `fires` (damage zones), `stairs` (floor transitions, optionally locked behind a story flag), `bossScene` (dialogue after a boss that sets a flag; a story character with "Danny" in the name then follows Ash), and `end: { kind: 'cliffhanger' }` with a `finale` (lines, the line where the sniper lasers appear) for a "To be continued…" ending.
 
 ## Engine notes
 - Collision uses axis-aligned boxes. Props taller than 3 m with an enemy spawned on top become sniper perches.

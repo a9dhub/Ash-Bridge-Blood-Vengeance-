@@ -7,6 +7,7 @@ A 3D top-down noir shooter.
 - **Mission 1 layout:** [`levels/mission-01/`](levels/mission-01/MISSION_01.md) has an interactive 3D greybox blockout and a beat-by-beat walkthrough.
 - **Mission 2 layout:** [`levels/mission-02/`](levels/mission-02/MISSION_02.md) covers the harbour gate, chop-shop, container stacks and the Pier 9 fight with Kane.
 - **Mission 3 layout:** [`levels/mission-03/`](levels/mission-03/MISSION_03.md) has the greybox blockout and walkthrough, plus the mobile control scheme.
+- **Mission 4 layout:** [`levels/mission-04/`](levels/mission-04/MISSION_04.md) covers the burning tenement, Danny's twist and the cliffhanger ending.
 
 ## Play it
-[`game/play.html`](game/README.md) is a mission-select screen with **Missions 1–3 playable** on phone (touch twin-stick) and desktop (keyboard and mouse). It has the full 4-weapon arsenal with enemy drops, Bullet Time, Dead-Eye, and the Kane and Brutus boss fights.
+[`game/play.html`](game/README.md) is a mission-select screen with **Missions 1–4 playable** on phone (touch twin-stick) and desktop (keyboard and mouse). It has the full 4-weapon arsenal with enemy drops, Bullet Time, Dead-Eye, and the Kane and Brutus boss fights.
