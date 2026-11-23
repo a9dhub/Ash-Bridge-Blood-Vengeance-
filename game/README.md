@@ -17,15 +17,31 @@ Edit a layout once and the blockout viewer and the game both change.
 ## Controls
 | Action | Phone | Keyboard + mouse |
 |---|---|---|
-| Move | Left thumb (floating stick) | WASD |
-| Aim + fire | Right thumb (pushing fires; aim assist snaps to targets) | Mouse, click |
-| Dash (invulnerable) | DASH | Space |
+| Move | Left thumb (floating stick, rests in the bottom-left corner) | WASD |
+| Aim | Right thumb (floating stick, rests in the bottom-right corner; aim assist snaps to targets) | Mouse |
+| Fire | Depends on the shooting mode, see below | Click (or auto-fire) |
+| **Jump** | JUMP | Space |
 | Switch weapon | SWAP, or tap a weapon chip | 1–4, Q, mouse wheel |
 | Bullet Time | BULLET TIME | Shift |
 | Dead-Eye (full Focus) | DEAD-EYE | E |
 | Pause | ‖ | P / Esc |
 
-Auto-fire (on by default on phones) shoots the nearest visible enemy within 12 m while you only move.
+**Shooting modes** (title screen or pause menu, remembered per device):
+| Mode | How it works |
+|---|---|
+| **Auto-fire** (phone default) | Ash shoots the nearest visible enemy within 12 m. The right stick still aims and fires manually. |
+| **Fire button** | A big FIRE button replaces the parked aim stick. Hold it to shoot. Ash locks on to the enemy he's facing, else the nearest one. The right stick only aims. |
+| **Aim stick fires** | Classic twin-stick: pushing the right stick aims and shoots. |
+| Click to fire (desktop default) | Mouse aims, holding the button shoots. Desktop also offers Auto-fire. |
+
+**Jump (shoot-dodge)**
+- Ash dives in the direction you're moving: forward, left, right or back. If you're standing still, he dives backwards, away from where he's aiming.
+- He's untouchable while in the air. When he lands he rolls back to his feet.
+- He keeps shooting the whole time, at full fire rate.
+- **In Bullet Time** the dive is slower and floatier (about 1.05 s in the air plus a 0.7 s roll, instead of 0.48 s plus 0.34 s), while the world crawls at 30%.
+- On phones a soft shadow under Ash shows his height while he's in the air.
+
+**Movement feel:** Ash accelerates and brakes smoothly, slides along walls, and leans into his run. The sticks have a dead zone and an eased response curve, so small thumb movements give fine control.
 
 ## Arsenal
 | Slot | Weapon | Feel | Ammo | vs. armour |

@@ -51,7 +51,7 @@ Kane's last words pointed to the Velvet Room, the casino where the syndicate kee
 | **2. Kitchen** | T2 | A pot boils over and someone shouts for the bouncers. **K2 (shotgun)** rushes around the island. Shoot the **red gas range** when cooks pass it. **C1** waits in the staff corridor if you take the flank. First aid by the north door. |
 | **3. Casino Floor** | T3 | The band keeps playing. The largest fight so far: **F1** behind the bar, Uzi thugs between the card tables, **F6 (rifle)** with a green laser by the stage, **F4** flanking from the roulette side, and **F7, the armoured pit boss**. **Pike is visible through the glass wall** to the north. Focus shots sit in the north corners. |
 | **4. VIP Lounge** | T4 | Pike shouts over the PA: *"Brutus! Keep him away from me!"* There are velvet booths, an aquarium as cover, and **V3** waiting behind the velvet rope. |
-| **5. Counting Room** | T5 | **Brutus**: 1,100 HP with armour plates, so pistols do 60% damage. He fires a twin-barrel shotgun. **Charge:** a red strip shows on the floor for 0.75 s, then he charges 7.5 m. Dash sideways. If he hits a wall he stops. **Enraged below 50%:** he fires faster, takes double shots and charges more often. G1 and G2 back him up. |
+| **5. Counting Room** | T5 | **Brutus**: 1,100 HP with armour plates, so pistols do 60% damage. He fires a twin-barrel shotgun. **Charge:** a red strip shows on the floor for 0.75 s, then he charges 7.5 m. Jump sideways. If he hits a wall he stops. **Enraged below 50%:** he fires faster, takes double shots and charges more often. G1 and G2 back him up. |
 | **Ending** | Brutus down | An interrogation between Ash and Pike, shown as dialogue. Then the mission summary: time, kills, accuracy, damage taken, retries and a **rank from S to C**. |
 
 **Checkpoints:** zones 2–5 each save a checkpoint when you first enter them. If Ash dies, that zone and everything after it respawns. The zones you've already cleared stay cleared.
@@ -67,7 +67,7 @@ The prototype uses the control scheme planned for every mission:
 | Aim + fire | **Right thumb**: a floating stick on the right half. Pushing it fires | Mouse aim, click to fire |
 | Aim assist | When you aim with the stick, shots snap to an enemy within about 16° | (off) |
 | **Auto-fire** (option) | **On by default** on phones: fires at the nearest visible enemy within 12 m while you only move | Off by default, can be switched on |
-| Dash | **DASH** button (largest, under the right thumb) | Space |
+| Jump (dive + roll, keeps shooting) | **JUMP** button | Space |
 | Bullet Time | **BULLET TIME** button (toggle) | Shift |
 | Dead-Eye | **DEAD-EYE** pill. It glows red when Focus is full | E |
 | Pause | ‖ button, top right | P / Esc |
@@ -83,7 +83,7 @@ Mobile design rules:
 | | Value |
 |---|---|
 | Ash | 100 HP, 6.2 m/s, **4-gun rolling volley** at about 12 shots/s, 13 damage, 32-round magazine, 1.0 s reload, infinite ammo |
-| Dash | 0.22 s at 15 m/s, invulnerable, 0.9 s cooldown |
+| Jump | Dive 0.48 s at 9.5 m/s (invulnerable), then a 0.34 s roll. In Bullet Time: 1.05 s plus 0.7 s, slower and floatier |
 | Focus | Start 60. +2.2 per hit, +12 per kill (+6 during Bullet Time). Bullet Time drains 18/s and slows the world to 30% |
 | Dead-Eye | Needs 100 Focus. Marks up to **6** enemies in sight within 18 m and kills them in sequence (Brutus takes 240) |
 | Enemies (HP) | Pistol 55, Uzi 50, Shotgun 80, Rifle 55, Armoured 220 (55% damage taken), Brutus 1,100 (60%) |

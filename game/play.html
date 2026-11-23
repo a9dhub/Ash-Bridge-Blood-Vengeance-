@@ -1,4 +1,5 @@
 <title>Ash Bridge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
@@ -30,7 +31,7 @@ html, body { height: 100%; margin: 0; background: var(--ink); color: var(--paper
   background: radial-gradient(ellipse at center, transparent 50%, rgba(224,52,42,.55) 100%); }
 
 /* HUD */
-#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 2; } /* above the touch layer so its buttons stay tappable */
 .tl { position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(10px + env(safe-area-inset-top, 0px));
   display: grid; gap: 5px; width: min(250px, 40vw); }
 .tl .name { font: 700 13px/1 var(--ui); letter-spacing: .18em; color: var(--dim); }
@@ -61,21 +62,32 @@ html, body { height: 100%; margin: 0; background: var(--ink); color: var(--paper
 #subtitle { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(26% + env(safe-area-inset-bottom, 0px)); width: min(640px, 86vw);
   text-align: center; font: 500 clamp(15px, 2.4vw, 19px)/1.35 var(--ui); color: var(--paper); text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity .4s; }
 #subtitle.on { opacity: 1; }
-.touchui #subtitle { bottom: auto; top: calc(96px + env(safe-area-inset-top, 0px)); }
+.touchui #subtitle { bottom: auto; top: calc(124px + env(safe-area-inset-top, 0px)); }
+@media (orientation: portrait) { /* narrow screens: objective + boss bar drop below the health/weapon block */
+  .tc { top: calc(118px + env(safe-area-inset-top, 0px)); max-width: 92vw; }
+  #bossbar { top: calc(172px + env(safe-area-inset-top, 0px)); width: 80vw; }
+  .tl { width: min(250px, 62vw); }
+  .touchui #subtitle { top: calc(210px + env(safe-area-inset-top, 0px)); }
+}
 #toast { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); font: 400 clamp(20px, 4vw, 34px)/1 var(--display); color: var(--amber);
   text-shadow: 0 0 18px var(--amber); opacity: 0; transition: opacity .3s; white-space: nowrap; }
 #toast.on { opacity: 1; }
 #hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); font: 500 13px var(--ui); color: var(--dim); letter-spacing: .06em; text-align: center; }
 
 /* Touch controls */
-#touch { position: fixed; inset: 0; }
+#touch { position: fixed; inset: 0; z-index: 1; }
 .stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.22);
   background: rgba(255,255,255,.04); pointer-events: none; opacity: .55; }
 .stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(255,255,255,.28); }
 #stickR { border-color: rgba(255,42,160,.5); } #stickR i { background: rgba(255,42,160,.5); }
 .stick.active { opacity: 1; }
-#btns { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(150px + env(safe-area-inset-bottom, 0px));
-  display: grid; grid-template-columns: auto auto; grid-template-areas: "dead dead" "swap bt" ". dash"; gap: 10px; align-items: end; justify-items: end; }
+/* Landscape: buttons sit in a row between the two sticks, left of the aim stick. Portrait: they stack above the aim stick. */
+#btns { position: absolute; right: calc(196px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: grid; grid-template-areas: "dead dead dead" "swap bt jump"; gap: 10px; align-items: end; justify-items: center; }
+@media (orientation: portrait) {
+  #btns { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+    grid-template-areas: "dead dead" "swap bt" ". jump"; justify-items: end; }
+}
 #btns button { pointer-events: auto; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); background: var(--glass); color: var(--paper);
   font: 700 12px/1.05 var(--ui); letter-spacing: .06em; width: 62px; height: 62px; touch-action: none; }
 #bDead { grid-area: dead; width: auto !important; height: 42px !important; border-radius: 21px !important; padding: 0 16px; opacity: .45; }
@@ -83,10 +95,22 @@ html, body { height: 100%; margin: 0; background: var(--ink); color: var(--paper
 #bSwap { grid-area: swap; }
 #bBT { grid-area: bt; border-color: var(--amber) !important; color: var(--amber) !important; }
 #bBT.on { background: rgba(255,177,74,.35) !important; }
-#bDash { grid-area: dash; width: 74px !important; height: 74px !important; }
+#bJump { grid-area: jump; width: 74px !important; height: 74px !important; border-color: var(--cap) !important; }
+#bFire { position: absolute; right: calc(34px + env(safe-area-inset-right, 0px)); bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  width: 110px; height: 110px; border-radius: 50%; border: 3px solid var(--cap); background: rgba(224,52,42,.28); color: #fff;
+  font: 700 18px var(--ui); letter-spacing: .12em; pointer-events: auto; touch-action: none; }
+#bFire.held { background: rgba(224,52,42,.6); box-shadow: 0 0 22px var(--cap); }
+.firebtn #stickR.parked { opacity: 0; }
+.seg { display: inline-flex; border: 1px solid rgba(255,255,255,.22); border-radius: 4px; overflow: hidden; }
+.seg button { pointer-events: auto; font: 600 14px var(--ui); letter-spacing: .06em; color: var(--dim); background: transparent; border: 0; padding: 8px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid rgba(255,255,255,.22); }
+.seg button[aria-checked="true"] { background: rgba(255,42,160,.3); color: var(--paper); }
+.seg button:focus-visible { outline: 2px solid var(--neon); outline-offset: -2px; }
+.optrow { display: grid; gap: 6px; justify-items: center; font: 600 13px var(--ui); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
+.optnote { font: 500 14px var(--ui); letter-spacing: 0; text-transform: none; color: var(--dim); }
 
 /* Screens */
-.screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6,3,10,.82); backdrop-filter: blur(3px);
+.screen { z-index: 3; position: fixed; inset: 0; display: grid; place-items: center; background: rgba(6,3,10,.82); backdrop-filter: blur(3px);
   padding-block: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-bottom, 0px));
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); overflow: auto; }
 .card { width: min(560px, 100%); max-height: 100%; overflow: auto; text-align: center; display: grid; gap: 14px; }
@@ -151,8 +175,9 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <button id="bDead">DEAD-EYE</button>
     <button id="bSwap">SWAP</button>
     <button id="bBT">BULLET<br>TIME</button>
-    <button id="bDash">DASH</button>
+    <button id="bJump">JUMP</button>
   </div>
+  <button id="bFire" hidden>FIRE</button>
 </div>
 
 <div class="screen" id="title">
@@ -162,13 +187,13 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <p class="brief">They came for your brother's debt and took your daughter. Four pistols, two thigh holsters, one red cap. Pick a mission.</p>
     <div class="missions" id="missionList"></div>
     <div class="controls" id="controlsHelp"></div>
-    <label class="opt"><input type="checkbox" id="optAuto"> Auto-fire at the nearest target</label>
+    <div class="optrow">Shooting<div class="seg" role="radiogroup" aria-label="Shooting mode" id="fmTitle"></div><div class="optnote" id="fmNoteTitle"></div></div>
   </div>
 </div>
 <div class="screen" id="pause" hidden>
   <div class="card">
     <h2>Paused</h2>
-    <label class="opt"><input type="checkbox" id="optAuto2"> Auto-fire at the nearest target</label>
+    <div class="optrow">Shooting<div class="seg" role="radiogroup" aria-label="Shooting mode" id="fmPause"></div><div class="optnote" id="fmNotePause"></div></div>
     <label class="opt"><input type="checkbox" id="optSound" checked> Sound</label>
     <div class="row"><button class="btn" id="resumeBtn">Resume</button><button class="btn ghost" id="restartBtn">Restart mission</button><button class="btn ghost" id="menuBtn">Missions</button></div>
   </div>
@@ -374,7 +399,8 @@ function pistolMesh(parent, x, y, z, cant) {
   const m = new THREE.Object3D(); m.position.set(0, 0.03, 0.2); g.add(m); return m;
 }
 function makeAsh() {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const root = new THREE.Group(), pivot = new THREE.Group(), body = new THREE.Group();
+  pivot.position.y = 0.95; body.position.y = -0.95; root.add(pivot); pivot.add(body);
   const cyl = (rt, rb, h, c, x, y, z, sz=1) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 14), lam(c)); m.position.set(x,y,z); m.scale.z = sz; body.add(m); return m; };
   cyl(0.165, 0.158, 0.22, 0x111114, 0, 0.95, 0, 0.72);
   cyl(0.172, 0.172, 0.05, 0x2e2f28, 0, 1.03, 0, 0.74);
@@ -418,7 +444,7 @@ function makeAsh() {
     legs.push(leg);
   }
   root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return { root, body, legs, sets };
+  return { root, pivot, body, legs, sets };
 }
 const ET = {
   pistol:  { hp:55,  spd:3.2, range:14, keep:8,   cd:1.1, dmg:8,  spread:.07, bs:19, col:0xe8e6e0 },
@@ -508,12 +534,20 @@ function sfx(kind) {
 
 // ================================================================== state
 const ash = makeAsh(); scene.add(ash.root);
-const P = { x:0, z:0, r:0.4, hp:100, focus:60, aimA:Math.PI, dashT:0, dashCd:0, dashA:0, inv:0, reload:0, fireT:0, gun:0, hurtT:0, lastHit:0, freeBT:0, weapon:'pistols', inv_:{} };
+const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; scene.add(blob); // soft contact shadow so jumps read on phones (no shadow maps there)
+const P = { x:0, z:0, r:0.4, hp:100, focus:60, aimA:Math.PI, jump:null, jumpCd:0, y:0, vx:0, vz:0, inv:0, reload:0, fireT:0, gun:0, hurtT:0, lastHit:0, freeBT:0, weapon:'pistols', inv_:{} };
 let enemies = [], pickups = [], npcs = [], timers = [], dropped = [], cranePending = [];
 let state = 'title', timeScale = 1, bt = false, deadEye = null, zoneSeen = new Set(), firedEvents = new Set(), checkpoint = null;
 let stats = null, bossRef = null, endingT = -1, endKind = 'normal', spawnPoints = [], radio = null, car = null, flags = {};
-let autoFire = isTouch; const savedAuto = store.get('ab_autofire'); if (savedAuto !== null) autoFire = savedAuto === '1';
-$('optAuto').checked = $('optAuto2').checked = autoFire;
+// Shooting modes. Touch: auto-fire, a held FIRE button, or the aim stick fires when pushed. Desktop: click to fire, or auto-fire.
+const FIRE_MODES = isTouch
+  ? [['auto', 'Auto-fire', 'Ash shoots the nearest enemy in sight. The right stick still aims.'],
+     ['button', 'Fire button', 'Hold FIRE to shoot. Ash locks on to the enemy he is facing.'],
+     ['stick', 'Aim stick fires', 'Push the right stick to aim and shoot at the same time.']]
+  : [['click', 'Click to fire', 'Aim with the mouse, hold the button to shoot.'], ['auto', 'Auto-fire', 'Ash shoots the nearest enemy in sight.']];
+let fireMode = store.get('ab_firemode'); if (!FIRE_MODES.some(m => m[0] === fireMode)) fireMode = FIRE_MODES[0][0];
+let fireHeld = false;
 const after = (t, fn) => timers.push({ t, fn });
 
 function spawnEnemy(def, opts = {}) {
@@ -587,7 +621,7 @@ function setupLevel(full) {
     else { n.root.scale.set(1, .82, 1); n.root.rotation.y = Math.PI; }
     npcs.push(n);
   }
-  Object.assign(P, { x: checkpoint.x, z: checkpoint.z, hp: 100, dashT: 0, inv: 1, reload: 0, aimA: Math.PI, freeBT: 0 });
+  Object.assign(P, { x: checkpoint.x, z: checkpoint.z, hp: 100, jump: null, y: 0, vx: 0, vz: 0, inv: 1, reload: 0, aimA: Math.PI, freeBT: 0 });
   bt = false; deadEye = null; timeScale = 1; bossRef = null; endingT = -1; endKind = 'normal';
   $('bossbar').hidden = true; $('timer').textContent = ''; setObjective(''); camPos.set(P.x, 18, P.z + 10);
   nav.rebuild(); updateWeaponHud();
@@ -599,7 +633,7 @@ const stickL = { id: null, ox: 0, oy: 0, vx: 0, vy: 0, el: $('stickL') }, stickR
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'play') {
-    if (e.code === 'Space') { e.preventDefault(); dash(); }
+    if (e.code === 'Space') { e.preventDefault(); jump(); }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleBT();
     if (e.code === 'KeyE' || e.code === 'KeyF') startDeadEye();
     if (e.code === 'KeyQ') cycleWeapon(1);
@@ -615,30 +649,47 @@ renderer.domElement.addEventListener('pointerdown', e => { if (e.pointerType ===
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') mouse.down = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 
-const touchLayer = $('touch'), SR = 58;
+const touchLayer = $('touch'), SR = 64;
 function stickFor(e) { return stickL.id === e.pointerId ? stickL : stickR.id === e.pointerId ? stickR : null; }
 touchLayer.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' || state !== 'play') return;
   const s = e.clientX < innerWidth / 2 ? stickL : stickR; if (s.id !== null) return;
   s.id = e.pointerId; s.ox = e.clientX; s.oy = e.clientY; s.vx = s.vy = 0;
-  s.el.style.left = s.ox + 'px'; s.el.style.top = s.oy + 'px'; s.el.classList.add('active'); s.el.firstElementChild.style.transform = '';
+  s.el.style.left = s.ox + 'px'; s.el.style.top = s.oy + 'px'; s.el.classList.add('active'); s.el.classList.remove('parked'); s.el.firstElementChild.style.transform = '';
   try { touchLayer.setPointerCapture(e.pointerId); } catch (err) {}
 });
 touchLayer.addEventListener('pointermove', e => {
   const s = stickFor(e); if (!s) return;
   let dx = e.clientX - s.ox, dy = e.clientY - s.oy; const l = Math.hypot(dx, dy);
   if (l > SR) { s.ox += dx * (1 - SR/l); s.oy += dy * (1 - SR/l); dx = e.clientX - s.ox; dy = e.clientY - s.oy; s.el.style.left = s.ox + 'px'; s.el.style.top = s.oy + 'px'; }
-  s.vx = dx / SR; s.vy = dy / SR; s.el.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`;
+  s.vx = dx / SR; s.vy = dy / SR; s.el.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; s.el.classList.remove('parked');
 });
 function stickUp(e) { const s = stickFor(e); if (!s) return; s.id = null; s.vx = s.vy = 0; s.el.classList.remove('active'); s.el.firstElementChild.style.transform = ''; parkSticks(); }
 touchLayer.addEventListener('pointerup', stickUp); touchLayer.addEventListener('pointercancel', stickUp);
-function parkSticks() {
-  if (stickL.id === null) { stickL.el.style.left = '100px'; stickL.el.style.top = (innerHeight - 100) + 'px'; }
-  if (stickR.id === null) { stickR.el.style.left = (innerWidth - 240) + 'px'; stickR.el.style.top = (innerHeight - 100) + 'px'; }
+function parkSticks() { // resting spots: bottom-left and bottom-right corners, as far apart as the screen allows
+  const cs = getComputedStyle(document.documentElement), insL = parseFloat(cs.paddingLeft) || 0, insR = parseFloat(cs.paddingRight) || 0;
+  if (stickL.id === null) { stickL.el.style.left = (92 + insL) + 'px'; stickL.el.style.top = (innerHeight - 96) + 'px'; }
+  if (stickR.id === null) { stickR.el.style.left = (innerWidth - 92 - insR) + 'px'; stickR.el.style.top = (innerHeight - 96) + 'px'; stickR.el.classList.add('parked'); }
 }
 function tapBtn(id, fn) { $(id).addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (state === 'play') fn(); }); }
-tapBtn('bDash', () => dash()); tapBtn('bBT', () => toggleBT()); tapBtn('bDead', () => startDeadEye()); tapBtn('bSwap', () => cycleWeapon(1));
+tapBtn('bJump', () => jump()); tapBtn('bBT', () => toggleBT()); tapBtn('bDead', () => startDeadEye()); tapBtn('bSwap', () => cycleWeapon(1));
 
+// FIRE button (fire-button mode): hold to shoot
+{ const fb = $('bFire');
+  fb.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fireHeld = true; fb.classList.add('held'); try { fb.setPointerCapture(e.pointerId); } catch (err) {} });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fb.addEventListener(ev, () => { fireHeld = false; fb.classList.remove('held'); }); }
+function renderFireModes() {
+  for (const [id, note] of [['fmTitle', 'fmNoteTitle'], ['fmPause', 'fmNotePause']]) {
+    const box_ = $(id); box_.innerHTML = '';
+    for (const [k, label, desc] of FIRE_MODES) {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', k === fireMode); b.textContent = label;
+      b.addEventListener('click', () => { fireMode = k; store.set('ab_firemode', k); renderFireModes(); });
+      box_.appendChild(b);
+      if (k === fireMode) $(note).textContent = desc;
+    }
+  }
+  $('touch').classList.toggle('firebtn', fireMode === 'button'); $('bFire').hidden = fireMode !== 'button';
+}
 // weapon chips (tap or click to equip)
 for (const k of WORDER) {
   const b = document.createElement('button'); b.id = 'w_' + k; b.style.setProperty('--wc', `var(${WEAPONS[k].css})`);
@@ -667,7 +718,15 @@ function updateWeaponHud() {
     b.innerHTML = `${WEAPONS[k].short}<b>${!inv ? '—' : k === 'pistols' ? '∞' : inv.mag + inv.reserve}</b>`;
   }
 }
-function dash() { if (P.dashCd > 0 || deadEye) return; const m = moveInput(); P.dashT = 0.22; P.dashCd = 0.9; P.inv = Math.max(P.inv, 0.3); P.dashA = m.len > 0.1 ? m.a : P.aimA; sfx('h'); }
+// Jump: a diving dodge in the direction you're moving (backwards if you're standing still), then a roll.
+// Ash keeps shooting the whole time. In Bullet Time the whole move plays in slow motion.
+function jump() {
+  if (P.jump || P.jumpCd > 0 || deadEye) return;
+  const m = moveInput(), slow = bt || P.freeBT > 0;
+  const a = m.len > 0.15 ? m.a : P.aimA + Math.PI;
+  P.jump = { t: 0, a, slow, air: slow ? 1.05 : 0.48, roll: slow ? 0.7 : 0.34, speed: slow ? 4.6 : 9.5 };
+  sfx('h'); if (slow) toast('SHOOT-DODGE');
+}
 function toggleBT() {
   if (deadEye) return;
   if (bt) bt = false; else if (P.focus >= 20) { bt = true; toast('BULLET TIME'); } else toast('NEED FOCUS');
@@ -702,13 +761,20 @@ function nearestVisible(maxD, coneA, dirA) {
 function aimInput() {
   if (stickR.id !== null && Math.hypot(stickR.vx, stickR.vy) > 0.3) {
     let a = Math.atan2(stickR.vx, stickR.vy); const t = nearestVisible(18, 0.28, a); if (t) a = Math.atan2(t.x-P.x, t.z-P.z);
-    return { a, fire: true };
+    return { a, fire: fireMode === 'button' ? fireHeld : true };
+  }
+  if (fireMode === 'button' && fireHeld) { // lock on to whoever Ash is facing, else the nearest enemy, else straight ahead
+    const t = nearestVisible(16, 0.6, P.aimA) || nearestVisible(10);
+    return { a: t ? Math.atan2(t.x-P.x, t.z-P.z) : P.aimA, fire: true };
   }
   if (mouse.used && !isTouch) {
     v2.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(v2, camera);
-    if (ray.ray.intersectPlane(plane, hit)) return { a: Math.atan2(hit.x - P.x, hit.z - P.z), fire: mouse.down };
+    if (ray.ray.intersectPlane(plane, hit)) {
+      const a = Math.atan2(hit.x - P.x, hit.z - P.z);
+      if (mouse.down || fireMode !== 'auto') return { a, fire: mouse.down };
+    }
   }
-  if (autoFire) { const t = nearestVisible(12); if (t) return { a: Math.atan2(t.x-P.x, t.z-P.z), fire: true }; }
+  if (fireMode === 'auto') { const t = nearestVisible(12); if (t) return { a: Math.atan2(t.x-P.x, t.z-P.z), fire: true }; }
   const m = moveInput(); return { a: m.len > 0.1 ? m.a : P.aimA, fire: false };
 }
 const wp = new THREE.Vector3();
@@ -999,14 +1065,24 @@ function step(rdt) {
   const wdt = rdt * timeScale; stats.t += rdt; sfxBudget = 0;
   for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= rdt; if (timers[i].t <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
   // player
-  P.dashCd -= rdt; P.inv -= rdt; P.hurtT -= rdt; P.lastHit += rdt;
+  P.jumpCd -= rdt; P.inv -= rdt; P.hurtT -= rdt; P.lastHit += rdt;
   if (P.lastHit > 4 && P.hp < 100) P.hp = Math.min(100, P.hp + 7 * rdt);
-  const mv = moveInput(); let vx = 0, vz = 0;
-  if (P.dashT > 0) { P.dashT -= rdt; vx = Math.sin(P.dashA) * 15; vz = Math.cos(P.dashA) * 15; if (Math.random() < .6) spark(P.x, 0.3, P.z, 0x555566, 1, 1); }
-  else if (mv.len > 0.08) { vx = Math.sin(mv.a) * mv.len * 6.2; vz = Math.cos(mv.a) * mv.len * 6.2; }
-  moveActor(P, vx * rdt, vz * rdt, P.r);
+  const mv = moveInput();
+  if (P.jump) { // dive (airborne, can't be hit) -> roll -> back on your feet; shooting never stops
+    const J = P.jump; J.t += rdt;
+    if (J.t < J.air) { const k = J.t / J.air; P.y = Math.sin(k * Math.PI) * (J.slow ? 0.9 : 0.7); P.inv = Math.max(P.inv, 0.05); P.vx = Math.sin(J.a) * J.speed; P.vz = Math.cos(J.a) * J.speed; }
+    else if (J.t < J.air + J.roll) { if (!J.landed) { J.landed = true; spark(P.x, 0.1, P.z, 0x777788, 6, 3); shake = Math.max(shake, 0.12); }
+      P.y = 0; const k = (J.t - J.air) / J.roll; P.vx = Math.sin(J.a) * J.speed * 0.55 * (1 - k * 0.5); P.vz = Math.cos(J.a) * J.speed * 0.55 * (1 - k * 0.5); }
+    else { P.jump = null; P.jumpCd = 0.2; P.y = 0; }
+  } else { // smooth acceleration and braking; stick input eased so small pushes give fine control
+    const len = mv.len > 0.1 ? Math.pow((mv.len - 0.1) / 0.9, 1.25) : 0, top = 6.4;
+    const tvx = Math.sin(mv.a) * len * top, tvz = Math.cos(mv.a) * len * top, k = Math.min(1, rdt * (len > 0 ? 12 : 16));
+    P.vx += (tvx - P.vx) * k; P.vz += (tvz - P.vz) * k;
+  }
+  const bx = P.x, bz = P.z; moveActor(P, P.vx * rdt, P.vz * rdt, P.r);
+  if (Math.abs(P.x - bx) < Math.abs(P.vx * rdt) * 0.3) P.vx *= 0.5; if (Math.abs(P.z - bz) < Math.abs(P.vz * rdt) * 0.3) P.vz *= 0.5; // slide off walls
   const aim = deadEye ? { a: P.aimA, fire: false } : aimInput();
-  let da = aim.a - P.aimA; da = Math.atan2(Math.sin(da), Math.cos(da)); P.aimA += da * Math.min(1, rdt * 22);
+  let da = aim.a - P.aimA; da = Math.atan2(Math.sin(da), Math.cos(da)); P.aimA += da * Math.min(1, rdt * (aim.fire ? 22 : 12));
   P.fireT -= rdt;
   if (P.reload > 0) { P.reload -= rdt; if (P.reload <= 0) finishReload(); }
   else if (aim.fire) fireWeapon();
@@ -1096,13 +1172,24 @@ function endMission(kind, delay) { if (flags.ended) return; flags.ended = true; 
 
 // ================================================================== render / camera / HUD
 function render(rdt) {
-  ash.root.position.set(P.x, 0, P.z); ash.root.rotation.y = P.aimA;
-  const mvSpeed = state === 'play' ? moveInput().len : 0; P.walk = (P.walk || 0) + rdt * 11 * mvSpeed;
-  const sw = mvSpeed > 0.1 ? Math.sin(P.walk) * 0.6 : 0; ash.legs[0].rotation.x = sw; ash.legs[1].rotation.x = -sw;
-  ash.body.position.y = mvSpeed > 0.1 ? Math.abs(Math.sin(P.walk)) * 0.04 : 0;
-  ash.root.visible = !(P.inv > 0 && P.dashT <= 0 && Math.floor(stats.t * 20) % 2 && state === 'play' && P.inv < 0.9);
+  ash.root.position.set(P.x, P.y, P.z); ash.root.rotation.y = P.aimA;
+  const spd = state === 'play' ? Math.hypot(P.vx, P.vz) : 0, mvSpeed = Math.min(1, spd / 6.4); P.walk = (P.walk || 0) + rdt * 11 * mvSpeed;
+  const J = P.jump;
+  // direction of travel in Ash's own frame (he always faces where he aims)
+  const travelA = J ? J.a : Math.atan2(P.vx, P.vz), d = travelA - P.aimA;
+  const axis = new THREE.Vector3(Math.cos(d), 0, -Math.sin(d)); // tipping around this axis leans him toward the travel direction
+  let tip = 0;
+  if (J && J.t < J.air) tip = Math.min(1, J.t / (J.air * 0.35)) * 1.2;                                   // stretch out into the dive
+  else if (J) tip = 1.2 + Math.min(1, (J.t - J.air) / J.roll) * (Math.PI * 2 - 1.2);                        // tuck and roll back upright
+  else tip = mvSpeed * 0.14;                                                                               // gentle lean while running
+  ash.pivot.quaternion.setFromAxisAngle(axis, tip);
+  const tuck = J ? 0.9 : 0, sw = !J && mvSpeed > 0.1 ? Math.sin(P.walk) * 0.6 * mvSpeed : 0;
+  ash.legs[0].rotation.x = sw + tuck; ash.legs[1].rotation.x = -sw + tuck;
+  ash.body.position.y = -0.95 + (!J && mvSpeed > 0.1 ? Math.abs(Math.sin(P.walk)) * 0.04 : 0);
+  blob.position.set(P.x, 0.03, P.z); blob.scale.setScalar(1 - Math.min(0.5, P.y * 0.5)); blob.material.opacity = 0.42 - P.y * 0.18;
+  ash.root.visible = !(P.inv > 0 && !J && Math.floor(stats.t * 20) % 2 && state === 'play' && P.inv < 0.9);
   const portrait = innerHeight > innerWidth, H = portrait ? 21 : 15.5, back = portrait ? 9 : 9.5;
-  const lead = portrait ? 1.2 : 2.2, tx = P.x + Math.sin(P.aimA) * lead, tz = P.z + Math.cos(P.aimA) * lead * 0.6;
+  const lead = portrait ? 1.2 : 2.2, tx = P.x + Math.sin(P.aimA) * lead, tz = P.z + Math.cos(P.aimA) * lead * 0.6 + (portrait && isTouch ? 4 : 0); // upright phones: keep Ash above the thumb controls
   camPos.lerp(new THREE.Vector3(tx, H, tz + back), Math.min(1, rdt * 6));
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += (Math.random()-.5) * shake; camera.position.z += (Math.random()-.5) * shake; shake = Math.max(0, shake - rdt * 2); }
@@ -1144,7 +1231,7 @@ function start(n, full = true) {
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause'); } else if (!on && state === 'paused') { state = 'play'; show(null); last = performance.now(); } }
 function die() {
   state = 'dead';
-  const tips = ['Dash (Space / DASH) makes you untouchable for a split second.', 'Bullet Time slows everything but you. Use it when you open a door.',
+  const tips = ['JUMP dives the way you are moving. Bullets can\'t touch you in the air, and you keep shooting.', 'Bullet Time slows everything but you. Use it when you open a door.',
                 'Dead-Eye kills up to six targets in sight. Save it for a crowded room.', 'Armoured thugs shrug off pistols. Swap to the shotgun or rifle.',
                 'Kane\'s front plates stop bullets. Get behind him and hit the glowing canister.', 'A red strip on the floor means a charge. Step sideways.'];
   $('deadTip').textContent = tips[stats.deaths % tips.length]; setTimeout(() => show('dead'), 600);
@@ -1209,12 +1296,12 @@ $('pauseBtn').addEventListener('click', () => pause(true));
 for (const id of ['menuBtn', 'deadMenuBtn', 'winMenuBtn']) $(id).addEventListener('click', () => { state = 'title'; renderMissionList(); show('title'); });
 addEventListener('blur', () => pause(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
-for (const id of ['optAuto', 'optAuto2']) $(id).addEventListener('change', e => { autoFire = e.target.checked; $('optAuto').checked = $('optAuto2').checked = autoFire; store.set('ab_autofire', autoFire ? '1' : '0'); });
+renderFireModes();
 $('optSound').addEventListener('change', e => { soundOn = e.target.checked; });
 $('controlsHelp').innerHTML = isTouch
-  ? '<div><b>Left thumb</b> move</div><div><b>Right thumb</b> aim and fire</div><div><b>DASH</b> dodge through bullets</div><div><b>SWAP</b> or tap a weapon</div><div><b>BULLET TIME</b> slow the room</div><div><b>DEAD-EYE</b> at full Focus</div>'
-  : '<div><b>WASD</b> move</div><div><b>Mouse</b> aim · <b>Click</b> fire</div><div><b>Space</b> dash</div><div><b>1–4 / Q / wheel</b> weapons</div><div><b>Shift</b> bullet time</div><div><b>E</b> Dead-Eye</div>';
-$('hint').textContent = isTouch ? '' : 'WASD move · mouse aim · click fire · Space dash · 1-4 / Q weapons · Shift bullet time · E Dead-Eye · P pause';
+  ? '<div><b>Left thumb</b> move</div><div><b>Right thumb</b> aim</div><div><b>JUMP</b> dive and roll, still shooting</div><div><b>SWAP</b> or tap a weapon</div><div><b>BULLET TIME</b> slow the room</div><div><b>DEAD-EYE</b> at full Focus</div>'
+  : '<div><b>WASD</b> move</div><div><b>Mouse</b> aim · <b>Click</b> fire</div><div><b>Space</b> jump (dive + roll)</div><div><b>1–4 / Q / wheel</b> weapons</div><div><b>Shift</b> bullet time</div><div><b>E</b> Dead-Eye</div>';
+$('hint').textContent = isTouch ? '' : 'WASD move · mouse aim · click fire · Space jump · 1-4 / Q weapons · Shift bullet time · E Dead-Eye · P pause';
 
 function boot() {
   if (isTouch) document.body.classList.add('touchui');
@@ -1223,7 +1310,7 @@ function boot() {
   renderMissionList(); show('title');
   requestAnimationFrame(frame);
 }
-window.__game = { P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; }, get flags() { return flags; } };
+window.__game = { jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; }, get flags() { return flags; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
