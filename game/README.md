@@ -1,0 +1,59 @@
+# Ash Bridge: playable prototype
+
+`play.html` is the whole game: a mission-select screen and Missions 1–3. It runs on phones (touch twin-stick) and desktop (keyboard and mouse).
+Open it in a browser. It loads three.js r149 from jsDelivr, so it needs internet access.
+
+```
+game/
+├── play.html            engine, HUD, controls, AI, bosses, screens
+└── missions/
+    ├── mission01.js     Blood on the Welcome Mat  (house → street, getaway car)
+    ├── mission02.js     Iron Rain                 (gate → chop-shop → stacks → Kane at Pier 9)
+    └── mission03.js     Neon & Velvet             (alley → kitchen → casino → Brutus)
+```
+Each mission file holds **both** the level layout (read by the greybox viewers in `levels/`) and the gameplay settings (`zones`, `game`).
+Edit a layout once and the blockout viewer and the game both change.
+
+## Controls
+| Action | Phone | Keyboard + mouse |
+|---|---|---|
+| Move | Left thumb (floating stick) | WASD |
+| Aim + fire | Right thumb (pushing fires; aim assist snaps to targets) | Mouse, click |
+| Dash (invulnerable) | DASH | Space |
+| Switch weapon | SWAP, or tap a weapon chip | 1–4, Q, mouse wheel |
+| Bullet Time | BULLET TIME | Shift |
+| Dead-Eye (full Focus) | DEAD-EYE | E |
+| Pause | ‖ | P / Esc |
+
+Auto-fire (on by default on phones) shoots the nearest visible enemy within 12 m while you only move.
+
+## Arsenal
+| Slot | Weapon | Feel | Ammo | vs. armour |
+|---|---|---|---|---|
+| 1 | **4× Pistols** | Rolling volley across all four guns, about 12 shots/s | Infinite reserve, 32-round magazine | 45% |
+| 2 | **Twin Uzis** | 20 shots/s, wide spray | Dropped by Uzi thugs, 256 max | 50% |
+| 3 | **Shotgun** | 8 pellets, short range, knockback | Dropped by shotgunners, 36 max | **100%** |
+| 4 | **Assault Rifle** | Accurate, pierces one enemy | Dropped by riflemen, 150 max | 90% |
+
+- Enemies drop their weapon when they die. Walking over a new weapon equips it. Walking over one you already own tops up its ammo.
+- Ammo crates top up every scavenged weapon.
+- Armoured thugs drop a **Flak plate** (+30 health).
+- When a scavenged weapon runs dry, Ash switches back to the pistols.
+
+## Bosses
+| Boss | Mission | Mechanics |
+|---|---|---|
+| Kane (scripted) | 1 | Can't be damaged. Fires suppressing bursts and leaves in the car after 20 s. The mission ends when the car is gone and the street is clear. |
+| **Kane, "The Ferryman"** | 2 | Front plates block 70% of damage; the glowing back canister takes 160%. **P1:** Toll Sweep (fan telegraph, then a 2 s sweep), Hook Throw (pulls you in), whistles for backup. **P2:** crane container drops on 5 zones that change the cover, plus charges. **P3:** runs for the boat with a 45 s timer and bodyguards while the fuel drums explode. Downed → Spare / Finish. Escaped → the mission still completes, with a lower rank. |
+| **Brutus** | 3 | Armoured twin-barrel shotgun, charge telegraph, enraged below 50%. |
+
+## Adding a mission
+1. Copy a `missions/missionNN.js` file. Set the layout arrays (`floors`, `walls`, `props`, `enemies`, `pickups`, `lights`, `path`), `zones`, and `game` (title, brief, bosses, end condition, dialogue).
+2. Add a `<script src="missions/missionNN.js">` line to `play.html`. It shows up on the mission-select screen automatically.
+3. Optional settings in `game`: `quietZones`, `events` (subtitle, forced Bullet Time, give Focus), `delayed` spawns, a `radio` call that unlocks extra enemies, `signs`, `collectibles` text, and `lightScale`.
+
+## Engine notes
+- Collision uses axis-aligned boxes. Props taller than 3 m with an enemy spawned on top become sniper perches.
+- Enemies navigate with a flow field: a 0.5 m grid, BFS from the player every 0.25 s.
+- Enemies wake by zone (entering it), by sight (within 11 m) or by being shot. Each zone saves a checkpoint.
+- Performance on phones: shadows off, pixel ratio capped at 1.5, a fixed set of lights per mission (never added mid-game), and pooled bullets and sparks.

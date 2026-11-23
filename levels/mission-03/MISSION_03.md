@@ -8,9 +8,9 @@
 
 | File | What it is |
 |---|---|
-| `play.html` | **Playable prototype**, for phone (touch) and desktop (keyboard and mouse) |
+| [`game/play.html`](../../game/README.md) | **Playable**: Missions 1–3, for phone (touch) and desktop (keyboard and mouse) |
 | `mission03_blockout.html` | Greybox viewer, the same tool as Missions 1–2 |
-| `mission03_data.js` | Level data **shared by both**. Edit the layout once and both update |
+| `game/missions/mission03.js` | Level data **shared by both**. Edit the layout once and both update |
 
 Coordinates are **metres, with x pointing east and z pointing south**. The level runs **from south to north**: the alley at z≈30 to the counting room at z≈-26.
 
@@ -88,7 +88,7 @@ Mobile design rules:
 | Dead-Eye | Needs 100 Focus. Marks up to **6** enemies in sight within 18 m and kills them in sequence (Brutus takes 240) |
 | Enemies (HP) | Pistol 55, Uzi 50, Shotgun 80, Rifle 55, Armoured 220 (55% damage taken), Brutus 1,100 (60%) |
 
-**Not in the prototype yet** (they're in the design): Uzi, Shotgun and Rifle pickups; civilians fleeing the casino floor (no-shoot targets); breakable glass; Pike running for the back stair if Brutus is taken too slowly; audio beyond simple synthesized gunshots.
+**Not in the prototype yet** (they're in the design): civilians fleeing the casino floor (no-shoot targets); breakable glass; Pike running for the back stair if Brutus is taken too slowly; audio beyond simple synthesized gunshots.
 
 ## Build checklist
 - [ ] Port the `mission03_data.js` layout into the engine (walls, props, glass wall, door gaps)

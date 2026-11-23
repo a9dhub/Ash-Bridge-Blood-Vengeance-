@@ -1,6 +1,7 @@
 // Mission 3: Neon & Velvet. Level data shared by the blockout viewer and the playable prototype.
 // Units: metres. x = east, z = south. The level runs south (alley) -> north (counting room).
-window.MISSION3 = {
+window.MISSIONS = window.MISSIONS || {};
+window.MISSIONS[3] = {
   floors: [ // [name, x1,z1,x2,z2, colour]
     ['Back Alley',     -8, 20,  8, 32, 0x1a1b20],
     ['Kitchen',       -10, 10,  6, 20, 0x4a4f50],
@@ -117,3 +118,23 @@ window.MISSION3 = {
   altPath: [[0,20],[4,17.5],[7.5,16.7],[7.5,10],[7,6]],
   bossPath: [],
 };
+
+// ---- gameplay (read by game/play.html; ignored by the blockout viewer)
+window.MISSIONS[3].game = {
+  title: 'Neon & Velvet', act: 'Act II · Mission 3',
+  brief: 'Kane said the ledger lives in the Velvet Room. Get through the kitchen, cross the casino floor, and make Oswin Pike, the syndicate\'s bookkeeper, tell you who holds your brother\'s debt.',
+  lightScale: 1/30, quietZones: [1],
+  bosses: { BRUTUS: { kind: 'brutus', hp: 1100, name: 'BRUTUS' } },
+  end: { kind: 'boss', id: 'BRUTUS' },
+  dialogue: [
+    ['OSWIN PIKE', '"Don\'t shoot! Please! I just keep the numbers!"'],
+    ['ASH', '"My brother\'s debt. Who holds it?"'],
+    ['OSWIN PIKE', '"Vane. Augustin Vane. Your brother didn\'t just owe him money. He stole Vane\'s ledger."'],
+    ['ASH', '"Where is my brother?"'],
+    ['OSWIN PIKE', '"The Halvorsen tenements, east side. Vane sent hitters tonight. You might beat them there."'],
+    ['ASH', '"And my daughter?"'],
+    ['OSWIN PIKE', '"Off the books. Thursday freight, the railyard. That\'s all I know, I swear."'],
+  ],
+  next: 'Sins of the Brother: the Halvorsen tenements, before Vane\'s hitters get there.',
+};
+window.MISSIONS[3].game.signs = [['THE VELVET ROOM', '#ff2aa0', 1.1, 0, 2.6, 20.6], ['VIP', '#ff4060', 0.8, -4.5, 2.0, -14.2]];

@@ -49,7 +49,7 @@
   <div><i style="background:#b26bff"></i>Trigger volume</div>
 </div>
 
-<script src="mission03_data.js"></script>
+<script src="../../game/missions/mission03.js"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -57,7 +57,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // =====================================================================
 // LEVEL DATA. Engine-agnostic: x = east, z = south (toward street), metres.
 // =====================================================================
-const L = window.MISSION3;
+const L = window.MISSIONS[3];
 
 // =====================================================================
 const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
