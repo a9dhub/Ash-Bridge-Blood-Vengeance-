@@ -225,12 +225,17 @@ function makeArm(side) {
   el.add(mesh(cyl(0.048,0.046,0.03), M.shirt,'Cuff'+S,[0,-0.245,0]));
   for (let i=0;i<3;i++) el.add(mesh(box(0.008,0.008,0.008), M.grip,'SleeveButton'+S+i,[side*0.045,-0.21+i*0.018,-0.02]));
   const hand = group('Hand'+S,[0,-0.29,0], el);
-  hand.add(mesh(box(0.06,0.085,0.075), M.skin,'Palm'+S,[0,-0.01,-0.005]));
-  hand.add(mesh(box(0.02,0.05,0.022), M.skin,'Thumb'+S,[-side*0.03,0.0,0.03],[0.3,0,0]));
-  const gun = makePistol('HandPistol'+S);
-  gun.position.set(0,-0.012,0.0); gun.scale.setScalar(1.15);
-  hand.add(gun);
-  return { sh, el, hand, gun };
+  // wide two-gun grip: palm wraps both grips, fingers split between the triggers
+  hand.add(mesh(box(0.1,0.085,0.075), M.skin,'Palm'+S,[side*0.008,-0.01,-0.005]));
+  hand.add(mesh(box(0.02,0.05,0.022), M.skin,'Thumb'+S,[-side*0.045,0.0,0.03],[0.3,0,0]));
+  hand.add(mesh(box(0.016,0.02,0.05), M.skin,'Fingers'+S,[side*0.008,-0.005,0.035]));
+  // TWO pistols per hand: inner (A) and outer (B), stacked side by side, outer one canted out
+  const gunA = makePistol('HandPistol'+S+'A');
+  gunA.position.set(-side*0.02,-0.012,0.0); gunA.scale.setScalar(1.12);
+  const gunB = makePistol('HandPistol'+S+'B');
+  gunB.position.set(side*0.03,-0.02,-0.012); gunB.rotation.set(0,side*0.04,side*0.14); gunB.scale.setScalar(1.12);
+  hand.add(gunA, gunB);
+  return { sh, el, hand, guns:[gunA, gunB] };
 }
 R.L = makeArm(1); R.R = makeArm(-1);
 
@@ -279,15 +284,16 @@ let pose = 'idle', cur = JSON.parse(JSON.stringify(P.idle));
 const lerpArr = (a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 
 // ---------- actions ----------
-let fireT = [0,0], nextHand = 0, recoil=[0,0], swapT = 0;
+let fireT = [0,0,0,0], shot = 0, recoil=[0,0], swapT = 0;
+// fire order: L-inner, R-inner, L-outer, R-outer -> a 4-gun rolling volley
 const casings = [];
 function fire() {
-  const arm = nextHand ? R.R : R.L; const i = nextHand; nextHand ^= 1;
+  const i = shot%2, g = (shot>>1)%2; shot++; const arm = i ? R.R : R.L;
   if (pose === 'idle') setPose('aim');
-  fireT[i] = 0.06; recoil[i] = 1;
+  fireT[i*2+g] = 0.06; recoil[i] = 1;
   // eject casing
   const c = mesh(cyl(0.006,0.006,0.02,6), M.brass,'Casing');
-  arm.gun.userData.muzzle.getWorldPosition(c.position);
+  arm.guns[g].userData.muzzle.getWorldPosition(c.position);
   c.userData.v = new THREE.Vector3((i?-1:1)*1.2, 2.2, -0.4).applyQuaternion(ash.quaternion);
   c.userData.life = 2.5; scene.add(c); casings.push(c);
 }
@@ -358,9 +364,11 @@ function tick() {
     setRot(arm.sh, [sh[0]-k*0.12, sh[1], sh[2]]);
     const el = cur['el'+S]; setRot(arm.el, [el[0]-k*0.25, el[1], el[2]]);
     const ha = lerpArr(cur['ha'+S], P.idle['ha'+S], sw); setRot(arm.hand, [ha[0]-k*0.35, ha[1], ha[2]]);
-    const u = arm.gun.userData; fireT[i] = Math.max(0, fireT[i]-dt);
-    u.flash.visible = fireT[i]>0; u.light.intensity = fireT[i]>0 ? 6 : 0;
-    u.flash.scale.setScalar(0.8+Math.random()*0.5);
+    arm.guns.forEach((gun,g)=>{
+      const f = i*2+g, u = gun.userData; fireT[f] = Math.max(0, fireT[f]-dt);
+      u.flash.visible = fireT[f]>0; u.light.intensity = fireT[f]>0 ? 6 : 0;
+      u.flash.scale.setScalar(0.8+Math.random()*0.5);
+    });
   }
 
   // legs

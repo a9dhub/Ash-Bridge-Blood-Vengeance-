@@ -14,20 +14,20 @@ Reference art: `reference/turnaround.jpg`, `reference/action-pose.jpg`
 | Belt | Tactical belt, steel buckle, 5 brass shotgun-shell loops, side pouch | olive/black |
 | Legs | Black trousers, drop-leg platforms with 2 straps per thigh | `#111114` |
 | Holsters | **Twin holsters on EACH thigh** (front + rear), 4 holstered pistols | olive `#3D4034` |
-| Hands | **One pistol in each hand** (dual wield), 6 pistols total on the body | gunmetal |
+| Hands | **Two pistols in each hand**, held side by side (the outer gun is canted out), so 4 in hand + 4 holstered = 8 pistols on the body | gunmetal |
 | Boots | Worn grey tactical boots, black soles | `#3A3A36` |
 
 Top-down read: the **red cap** is the main silhouette marker from the game camera, and the white shirt V is the second.
 
 ## Rig / node names (in `ash_bridge.glb`)
-`Hips › Spine › Neck › Head`, `ShoulderL/R › ElbowL/R › HandL/R › HandPistolL/R`,
+`Hips › Spine › Neck › Head`, `ShoulderL/R › ElbowL/R › HandL/R › HandPistolL/R A (inner) + B (outer)`,
 `HipL/R › KneeL/R › AnkleL/R`. Holsters: `HolsterFrontL/R`, `HolsterRearL/R`; each contains a `_Pistol`.
 Every pistol has a `_MuzzleSocket` node for VFX and bullet spawn. The model is 1.88 m tall and faces +Z, with Y up and units in metres.
 
 ## Holster → weapon-slot mapping (gameplay hook)
 | Holster | Slot |
 |---|---|
-| In hands | 1. Iconic Twin Pistols (infinite reserve) |
+| In hands (4 guns) | 1. Iconic Quad Pistols (infinite reserve). They fire as a rolling volley: L-inner, R-inner, L-outer, R-outer |
 | Front L+R | 2. Twin Uzis (visual stand-ins: swap the mesh when equipped) |
 | Rear L+R | Backup pistols, used for the "Quick-Draw" reload-cancel / holster-swap animation |
 | Back / hand-carried | 3. Shotgun, 4. Assault Rifle (picked up from the ground, not holstered) |
@@ -35,7 +35,7 @@ Every pistol has a `_MuzzleSocket` node for VFX and bullet spawn. The model is 1
 ## Viewer
 Open `ash_bridge_viewer.html` in a browser. It needs internet access because it loads three.js from a CDN. You can:
 - switch poses: Idle (turnaround stance), Dual Aim, Run & Gun
-- Fire (Space): alternates hands, with muzzle flash, recoil and ejected brass
+- Fire (Space): cycles through all 4 hand guns, with muzzle flash, recoil and ejected brass
 - Holster Swap (Q)
 - Top-Down camera: Ash turns to face your cursor
 - **Download .glb** for Unity, Unreal, Godot or Blender
