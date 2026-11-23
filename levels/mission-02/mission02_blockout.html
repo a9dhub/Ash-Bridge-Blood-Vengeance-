@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission 2 Blockout</title>
+<style>
+  :root { --bg:#07080a; --panel:rgba(14,15,18,.86); --line:#2a2c31; --text:#e9e6e1; --dim:#8d8a85; --red:#c8261d; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 system-ui,sans-serif; overflow:hidden; }
+  #ui { position:fixed; left:16px; top:16px; max-width:calc(100vw - 32px); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  h1 { margin:0; font-size:15px; letter-spacing:.08em; text-transform:uppercase; } h1 span { color:var(--red); }
+  .sub { color:var(--dim); font-size:12px; margin:2px 0 8px; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; margin:5px 0; }
+  button { background:#1a1b1f; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 9px; cursor:pointer; font:inherit; font-size:12px; }
+  button.on { background:var(--red); border-color:var(--red); }
+  #legend { position:fixed; right:16px; top:16px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:12px; }
+  #legend div { display:flex; align-items:center; gap:8px; margin:3px 0; } #legend i { width:12px; height:12px; border-radius:50%; display:inline-block; }
+  @media (max-width:700px){ #legend{ display:none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="ui">
+  <h1>Mission 2 · <span>Iron Rain</span></h1>
+  <div class="sub">Greybox blockout · 1 unit = 1 m · cutaway walls 1.3 m</div>
+  <div class="row" id="layers"></div>
+  <div class="row">
+    <button data-look="grey" class="on">Greybox</button><button data-look="noir">Noir lighting</button>
+    <button data-cam="top" class="on">Plan view</button><button data-cam="game">Game camera</button><button data-cam="arena">Boss arena</button><button data-cam="iso">Iso</button>
+  </div>
+</div>
+<div id="legend">
+  <div><i style="background:#e8e6e0"></i>Pistol thug</div>
+  <div><i style="background:#4fa3ff"></i>Uzi thug (drops Twin Uzis)</div>
+  <div><i style="background:#ff8a2a"></i>Shotgunner (drops Shotgun)</div>
+  <div><i style="background:#3fd17a"></i>Rifleman (drops Rifle)</div>
+  <div><i style="background:#9aa0a8"></i>Armored thug (pistols chip)</div>
+  <div><i style="background:#ff2a6a"></i>Kane (boss)</div>
+  <div><i style="background:#666"></i>Add spawn point</div>
+  <div><i style="background:#ff3b30"></i>Critical path · <span style="color:#ff9a2a">alt route</span> · <span style="color:#ff2a6a">Kane escape</span></div>
+  <div><i style="background:#ff2020;border-radius:2px"></i>Crane drop zone (phase 2)</div>
+  <div><i style="background:#c0231b"></i>Ash start</div>
+  <div><i style="background:#ffd34d"></i>Pickup / collectible</div>
+  <div><i style="background:#b26bff"></i>Trigger volume</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// =====================================================================
+// LEVEL DATA. Engine-agnostic: x = east, z = south (toward street), metres.
+// =====================================================================
+const L = {
+  // ---- [name, x1,z1,x2,z2, colour] ----
+  floors: [
+    ['Harbour Water', -34,-62, 34,-36, 0x0b1a26],
+    ['Jetty',          -3,-48,  3,-36, 0x4a3a2c],
+    ['Pier 9 Arena',  -20,-36, 20, -6, 0x2a2b2e],
+    ['Container Stacks',-20,-6, 20, 10, 0x232427],
+    ['Chop-Shop Bay',  -4, 10, 10, 26, 0x3a3a38],
+    ['Office',         10, 18, 16, 26, 0x4a4036],
+    ['Paint Booth',    10, 10, 16, 18, 0x5a2a2a],
+    ['Alley',          -8, 10, -4, 26, 0x1e1f22],
+    ['East Lot',       16, 10, 20, 26, 0x1e1f22],
+    ['Shop Yard',      -8, 26, 20, 32, 0x26272a],
+    ['Rail Spur',     -20, 10, -8, 46, 0x2a2522],
+    ['Access Road',    -8, 32,  8, 46, 0x1b1c1f],
+    ['Truck Lot',       8, 32, 20, 46, 0x1f2a1e],
+  ],
+  // ---- [x1,z1,x2,z2, gaps, colour?] axis-aligned ----
+  walls: [
+    [-20, 32, 20, 32, [[-17,-11],[-3,3]], 0x6b7076],   // perimeter fence: rail-spur hole + main gate
+    [ -4, 26, 16, 26, [[8,9.5]]],                      // shop south wall, front personnel door
+    [ -4, 10, 16, 10, [[2,8]]],                        // shop north wall, ROLLER SHUTTER (opens at T3)
+    [ -4, 10, -4, 26, [[20,21.5]]],                    // shop west wall, side door from the alley
+    [ 16, 10, 16, 26, []],
+    [ 10, 18, 10, 26, [[21,22.5]]],                    // office door
+    [ 10, 10, 10, 18, [[12,14.5]]],                    // paint booth door
+    [ 10, 18, 16, 18, []],
+    [-20,-36, 20,-36, [[-3,3]], 0x55524c],             // seawall, opening onto the jetty
+  ],
+  // ---- [name, x,z, w,d,h, colour, rotY, showLabel] ----
+  props: [
+    // approach
+    ['Gate booth',         4.5,38, 2.5,2.5,2.6, 0x5c5f64, 0, true],
+    ['Barrier arm',        0,32.4, 6.0,0.2,1.0, 0xd0b020, 0, false],
+    ['Boxcar (rusted)',  -14,40, 3.0,14,3.6, 0x5a2e22, 0, true],
+    ['Boxcar (blue)',    -14,19, 3.0,14,3.6, 0x3b4a5a, 0, false],
+    ['Semi trailer',      13,40, 2.6,12,3.8, 0x6a6a6a, 0, false],
+    ['Car hulk',          -1,29, 4.4,2.0,1.2, 0x4a2a22, 0.2, false],
+    ['Tyre stacks',       14,29, 2.0,1.2,1.0, 0x151515, 0, false],
+    ['Dumpster',          -6,24, 1.6,2.2,1.4, 0x2f4a2f, 0, false],
+    // chop-shop
+    ["KANE'S CAR (broken tail light)", 2,21, 2.0,4.8,1.3, 0x0d0d0d, 0, true],
+    ['Car on lift',      6.5,15, 2.2,4.6,2.0, 0x6a1e1e, 0, true],
+    ['Stripped car',      -1,14, 2.0,4.4,1.2, 0x3d3d44, 0, false],
+    ['Workbench',       -3.4,17, 0.8,4.0,0.95,0x4a3b2c, 0, false],
+    ['Parts shelving',     5,25.4,6.0,0.6,2.0, 0x3a3a3a, 0, false],
+    ['Roller door (chained)',4,26.1,6.0,0.3,1.3,0x553333,0, false],
+    ['Office desk',       13,22, 1.6,0.8,0.75,0x3a2a1c, 0, false],
+    ['Filing cabinets',  15.5,25,0.6,1.8,1.4, 0x555, 0, false],
+    ['Car in paint booth',13,14.5,2.0,4.4,1.3, 0x8a8a8a, 0, false],
+    ['Paint drums (explosive)',15,11.2,1.2,1.2,1.0,0xd2452b,0,true],
+    // container stacks
+    ['Container',  -16, 5, 2.4,6.1,2.6, 0x8a3a2a, 0, false],
+    ['Container',  -11, 1, 6.1,2.4,2.6, 0x2a5a8a, 0, false],
+    ['Container stack (sniper)', -5,6, 6.1,2.4,5.2, 0x3a6a3a, 0, true],
+    ['Container',    4, 7, 6.1,2.4,2.6, 0x8a6a2a, 0, false],
+    ['Container stack (sniper)', 10,2, 2.4,6.1,5.2, 0x7a2a5a, 0, true],
+    ['Container',   16, 6, 2.4,6.1,2.6, 0x2a7a7a, 0, false],
+    ['Open container (ambush)', -1,2, 2.4,6.1,2.6, 0x9a4a1a, 0, true],
+    ['Container',    6,-2.5,6.1,2.4,2.6, 0x4a4a8a, 0, false],
+    ['Container',  -14,-3.5,6.1,2.4,2.6, 0x6a2a2a, 0, false],
+    ['Container',   15,-3.5,6.1,2.4,2.6, 0x2a6a4a, 0, false],
+    ['Forklift (shootable fuel)', -7,-1, 1.4,2.6,2.2, 0xd8a820, 0.3, true],
+    // Pier 9 arena (matches design/BOSSES.md)
+    ['Container x2', -16,-31, 2.4,6.1,5.2, 0x8a3a2a, 0, false],
+    ['Container x2', -16,-12, 2.4,6.1,5.2, 0x2a5a8a, 0, false],
+    ['Container x2',  16,-31, 2.4,6.1,5.2, 0x3a6a3a, 0, false],
+    ['Container x2',  16,-12, 2.4,6.1,5.2, 0x8a6a2a, 0, false],
+    ['Container',    -9,-31, 6.1,2.4,2.6, 0x5a5a5a, 0, false],
+    ['Container',     9,-17, 6.1,2.4,2.6, 0x6a2a2a, 0, false],
+    ['Crates (breakable)', -10,-25, 2.0,2.0,1.4, 0x7a5a3a, 0, true],
+    ['Crates (breakable)',   8,-27, 2.0,2.0,1.4, 0x7a5a3a, 0, false],
+    ['Crates (breakable)',  -7,-17, 2.0,2.0,1.4, 0x7a5a3a, 0, false],
+    ['Crates (breakable)',  11,-23, 2.0,2.0,1.4, 0x7a5a3a, 0, false],
+    ['Crates (breakable)',  -3,-31, 2.0,2.0,1.4, 0x7a5a3a, 0, false],
+    ['Fuel drums (explosive)', 0,-12, 1.4,1.4,1.0, 0xd2452b, 0, true],
+    ['Fuel drums (explosive)',-12,-21,1.4,1.4,1.0, 0xd2452b, 0, false],
+    ['Fuel drums (explosive)', 13,-29,1.4,1.4,1.0, 0xd2452b, 0, false],
+    ['Crane leg W',  -18.5,-24, 1.0,1.0,12, 0xc8a020, 0, false],
+    ['Crane leg E',   18.5,-24, 1.0,1.0,12, 0xc8a020, 0, true],
+    ['Crane cab',      0,-24, 3.0,2.4,1.6, 0xc8a020, 0, false],
+    ['Bollards',      -10,-35.4,6.0,0.5,0.6, 0x333, 0, false],
+    ['Bollards',       10,-35.4,6.0,0.5,0.6, 0x333, 0, false],
+    ['SPEEDBOAT',      0,-43, 2.4,6.0,1.2, 0xe8e6e0, 0, true],
+  ],
+  // ---- [x1,z1,x2,z2, colour] painted lines / rails ----
+  markings: [
+    [-15.5,10,-15.5,46, 0x7a6a5a], [-12.5,10,-12.5,46, 0x7a6a5a],     // rail spur tracks
+    [-18.5,-35,-18.5,-7, 0xc8a020], [18.5,-35,18.5,-7, 0xc8a020],     // crane rails (crane rolls N-S)
+    [-18.5,-24, 18.5,-24, 0xc8a020],                                    // crane beam (current position)
+    [0,34,0,46, 0xd8c070],                                              // road centre line
+  ],
+  ash:   { name:'ASH START', x:0, z:44 },
+  story: [
+    ["Daughter's ribbon (in Kane's car)", 2.6,19.6, 0xffd0f0],
+  ],
+  enemies: [ // [id, type, x,z, zone, note]
+    ['G1','pistol',   4.5,36.4, 1, 'Gate booth; reaches the radio in 4 s if alerted'],
+    ['G2','pistol', -12.5,34,   1, 'Flashlight patrol on the rail spur'],
+    ['G3','uzi',     -1.5,34,   1, 'Behind the barrier'],
+    ['G4','rifle',    -14,44,   1, 'On the boxcar roof; laser sight'],
+    ['Y1','pistol',     -1,27.4, 2, 'Behind car hulk'],
+    ['C1','pistol',   -2.2,16,  2, 'At the workbench'],
+    ['C2','uzi',       6.5,12.2, 2, 'Under the car lift (shoot the lift to drop the car)'],
+    ['C3','shotgun',   7.5,23.5, 2, 'Ambush from shelving when Ash checks the car'],
+    ['C4','pistol',     13,23.5, 2, 'Office; drops OFFICE KEY (paint booth shortcut)'],
+    ['C5','uzi',        12,12,   2, 'Paint booth; drums go up if shot'],
+    ['A1','armored',     5,11.2, 2, 'FIRST ARMORED THUG at the shutter'],
+    ['S1','rifle',      -5,6,    3, 'Sniper, container top'],
+    ['S2','rifle',      10,2,    3, 'Sniper, container top'],
+    ['S3','shotgun',    -1,4.6,  3, 'Bursts out of the open container'],
+    ['S4','uzi',       -12,-5.4, 3, 'West flanker'],
+    ['S5','uzi',        14,-5.6, 3, 'East flanker'],
+    ['A2','armored',     4,-4.6, 3, 'Armored; forklift fuel kill'],
+    ['KANE','boss',      0,-20.5, 4, 'The Ferryman: 3,000 HP, 4 armour plates'],
+    ['SP-W','spawn',   -12,-8,   4, '"Whistle Up" add spawn (3 thugs / 25 s)'],
+    ['SP-E','spawn',    12,-8,   4, '"Whistle Up" add spawn; Rifleman in phase 2'],
+  ],
+  pickups: [
+    ['Ammo crate', 3.2,38.6], ['First aid kit', 18,28], ['Ferry schedule (intel)', 13.6,21.6],
+    ['Ammo + shells', -9,4], ['First aid kit', 14,0], ['Ammo crate', -18,-20], ['First aid kit', 18,-20], ['Shells', -6,-33],
+  ],
+  triggers: [ // [id, x1,z1,x2,z2, description]
+    ['T1', -8, 42, 8, 46,   'Start: choose the loud gate or the quiet rail spur'],
+    ['T2', -4, 18,10, 24,   "Kane's car: ribbon story beat, C3 ambush"],
+    ['T3',  2,  8, 8, 12,   'Shutter opens: alarm, music layer 2, stacks wave'],
+    ['T4', -6, -2, 8,  4,   'Snipers activate, S3 bursts out of the container'],
+    ['T5', -5,-10, 5, -6,   'Arena: Kane intro, boss HP bar, exits lock'],
+  ],
+  hazards: [ // phase-2 crane container drop zones [x,z,w,d]
+    [-8,-27.5, 6.1,2.4], [3,-19, 6.1,2.4], [8,-31, 6.1,2.4], [-11,-14, 2.4,6.1], [11,-12, 2.4,6.1],
+  ],
+  lights: [ // [name, x,y,z, colour, intensity, distance, kind]
+    ['Gate sodium',       0,6,34, 0xffa040, 40, 16, 'amber'],
+    ['Booth fluorescent', 4.5,2.4,38, 0xbfffe8, 6, 6, 'flicker'],
+    ['Patrol flashlight', -12.5,1.4,33, 0xffffff, 8, 8, 'cold'],
+    ['Shop tube',         3,4,14, 0xe8fff0, 14, 10, 'flicker'],
+    ['Shop tube',         3,4,22, 0xe8fff0, 14, 10, 'warm'],
+    ['Paint booth',       13,3,14, 0xff3020, 12, 8, 'warm'],
+    ['Office lamp',       13,1.2,22, 0xffc070, 5, 5, 'warm'],
+    ['Stack flood',       0,9,2, 0xffa040, 50, 20, 'amber'],
+    ['Crane flood W',    -10,11,-24, 0xffa040, 70, 24, 'amber'],
+    ['Crane flood E',     10,11,-24, 0xffa040, 70, 24, 'amber'],
+    ['Crane beacon',      0,13,-24, 0xff2010, 40, 30, 'police'],
+    ['Harbour fog',       0,6,-46, 0x4060ff, 30, 30, 'cold'],
+    ['Ship port light',  -25,4,-55, 0xff2020, 20, 20, 'warm'],
+    ['Ship starboard',    25,4,-55, 0x20ff60, 20, 20, 'warm'],
+  ],
+  path:    [[0,44],[0,33],[-5,29],[-6,21],[-4,20.7],[1,22],[4,15],[5,10],[5,8.5],[1,-0.5],[0,-6],[0,-13]],
+  altPath: [[0,44],[-8,43],[-10.5,38],[-11,30],[-7,24],[-6,21]],
+  bossPath:[[0,-20.5],[0,-26],[0,-33],[0,-38],[0,-43]],
+};
+
+// =====================================================================
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07080a);
+const camera = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+
+const layers = {}; const mk = n => (layers[n] = new THREE.Group(), scene.add(layers[n]), layers[n]);
+const G = { geo:mk('Geometry'), enemies:mk('Enemies'), pickups:mk('Pickups'), triggers:mk('Triggers'),
+            path:mk('Path'), lights:mk('Lights'), labels:mk('Labels') };
+
+const std = (c,o={}) => new THREE.MeshStandardMaterial({ color:c, roughness:0.85, ...o });
+function addBox(parent, x,y,z, w,h,d, mat, rotY=0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(x,y,z); m.rotation.y = rotY; m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+function label(text, x,y,z, color='#e9e6e1', size=0.5) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'); const fs = 48;
+  ctx.font = `600 ${fs}px system-ui, sans-serif`; const w = ctx.measureText(text).width + 24;
+  c.width = w; c.height = fs+20; ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0,0,c.width,c.height);
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, 12, c.height/2);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(c), depthTest:false }));
+  s.scale.set(size*c.width/c.height, size, 1); s.position.set(x,y,z); s.renderOrder = 10; G.labels.add(s); return s;
+}
+
+// floors
+for (const [n,x1,z1,x2,z2,c] of L.floors) {
+  const m = addBox(G.geo, (x1+x2)/2, -0.05, (z1+z2)/2, x2-x1, 0.1, z2-z1, std(c));
+  m.userData.floor = true;
+  if (!['Alley','East Lot','Truck Lot'].includes(n)) label(n.toUpperCase(), (x1+x2)/2, 0.2, (z1+z2)/2, '#bdb8b0', 0.5);
+}
+// lane markings
+for (const [x1,z1,x2,z2,c] of L.markings) addBox(G.geo, (x1+x2)/2,0.02,(z1+z2)/2, Math.abs(x2-x1)+0.2,0.03,Math.abs(z2-z1)+0.2, std(c));
+// walls with gaps
+const wallMatDefault = std(0xcfc9bf), WH = 1.3, WT = 0.18;
+for (const [x1,z1,x2,z2,gaps,wc] of L.walls) {
+  const wallMat = wc ? std(wc) : wallMatDefault;
+  const horiz = z1===z2, a0 = horiz? x1:z1, a1 = horiz? x2:z2;
+  const cuts = [a0, ...gaps.flat(), a1];
+  for (let i=0;i<cuts.length;i+=2) {
+    const s=cuts[i], e=cuts[i+1]; if (e-s<0.01) continue;
+    const mid=(s+e)/2, len=e-s;
+    if (horiz) addBox(G.geo, mid, WH/2, z1, len+WT, WH, WT, wallMat);
+    else       addBox(G.geo, x1, WH/2, mid, WT, WH, len+WT, wallMat);
+  }
+  for (const [s,e] of gaps) { // door frame highlight
+    const mid=(s+e)/2;
+    if (horiz) addBox(G.geo, mid,0.02,z1, e-s,0.03,0.5, std(0xc0231b,{emissive:0x300000}));
+    else       addBox(G.geo, x1,0.02,mid, 0.5,0.03,e-s, std(0xc0231b,{emissive:0x300000}));
+  }
+}
+// props
+for (const [n,x,z,w,d,h,c,r,show] of L.props) {
+  addBox(G.geo, x,h/2,z, w,h,d, std(c,{ emissive: n.includes('explosive')? 0x401000:0 }), r);
+  if (show) label(n, x, h+0.6, z, /KANE|SPEEDBOAT/.test(n)?'#ff6a6a':'#e9e6e1', 0.5);
+}
+
+// Ash + story characters
+const capsule = (c, r=0.32, h=1.1) => new THREE.Mesh(new THREE.CapsuleGeometry(r,h-2*r,4,12), std(c,{ emissive:c, emissiveIntensity:0.35 }));
+const ashM = capsule(0xc0231b); ashM.position.set(L.ash.x, 0.55, L.ash.z); G.enemies.add(ashM);
+label('ASH START', L.ash.x, 1.6, L.ash.z, '#ff6a5a', 0.45);
+for (const [n,x,z,c] of L.story) { const m=capsule(c,0.26,0.9); m.position.set(x,0.45,z); G.enemies.add(m); label(n,x,1.4,z,'#f0c0d0',0.34); }
+
+// enemies
+const ECOL = { pistol:0xe8e6e0, uzi:0x4fa3ff, shotgun:0xff8a2a, rifle:0x3fd17a, boss:0xff2a6a, armored:0x9aa0a8, spawn:0x666666 };
+// enemies face the nearest point of the critical path
+const facing = (x,z)=>{ let best=null,bd=1e9; for(const [px,pz] of L.path){ const d=(px-x)**2+(pz-z)**2; if(d<bd&&d>1){bd=d;best=[px,pz];} } return Math.atan2(best[1]-z, best[0]-x); };
+for (const [id,type,x,z] of L.enemies) {
+  const big = type==='boss'?1.5:1, m = capsule(ECOL[type], type==='boss'?0.55:type==='armored'?0.4:0.3, type==='boss'?1.9:type==='armored'?1.3:1.1);
+  m.position.set(x, type==='boss'?0.95:0.6, z); G.enemies.add(m);
+  if (type==='spawn') { m.scale.set(1.4,0.15,1.4); }
+  // facing cone toward the player path
+  const cone = new THREE.Mesh(new THREE.CircleGeometry(1.4,20,0,0.9), new THREE.MeshBasicMaterial({ color:ECOL[type], transparent:true, opacity:0.18, depthWrite:false }));
+  cone.rotation.x = -Math.PI/2; cone.position.set(x,0.03,z); cone.rotation.z = -facing(x,z) - 0.45; cone.scale.setScalar(big*(type==='rifle'?2.2:1.2)); if (type==='spawn') cone.visible=false;
+  G.enemies.add(cone);
+  label(id, x, type==='boss'?2.4:1.7, z, '#'+ECOL[type].toString(16).padStart(6,'0'), type==='boss'?0.7:0.5);
+}
+// pickups
+for (const [n,x,z] of L.pickups) {
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), std(0xffd34d,{ emissive:0xffb000, emissiveIntensity:0.6 }));
+  m.position.set(x,0.5,z); m.userData.spin = true; m.scale.setScalar(1.6); G.pickups.add(m); label(n, x, 1.2, z, '#ffd34d', 0.42);
+}
+// triggers
+for (const [id,x1,z1,x2,z2] of L.triggers) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(x2-x1,1.8,z2-z1), new THREE.MeshBasicMaterial({ color:0xb26bff, transparent:true, opacity:0.1, depthWrite:false }));
+  m.position.set((x1+x2)/2,0.9,(z1+z2)/2); G.triggers.add(m);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color:0xb26bff }));
+  e.position.copy(m.position); G.triggers.add(e);
+  label(id, x1+0.8, 2.0, z1+0.4, '#c99bff', 0.5);
+}
+// routes: critical path (red), alt route (orange), Kane's phase-3 escape (pink)
+function route(points, color, r=0.1) {
+  const pts = points.map(([x,z])=>new THREE.Vector3(x,0.1,z));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2);
+  G.path.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 200, r, 6), new THREE.MeshBasicMaterial({ color })));
+  const n = Math.max(4, Math.round(curve.getLength()/5));
+  for (let i=1;i<n;i++) { const t=i/n, p=curve.getPointAt(t), d=curve.getTangentAt(t);
+    const a = new THREE.Mesh(new THREE.ConeGeometry(0.32,0.7,8), new THREE.MeshBasicMaterial({ color }));
+    a.position.copy(p); a.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d); G.path.add(a); }
+}
+route(L.path, 0xff3b30, 0.12); route(L.altPath, 0xff9a2a, 0.09); route(L.bossPath, 0xff2a6a, 0.09);
+// crane drop zones
+for (const [x,z,w,d] of L.hazards) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), new THREE.MeshBasicMaterial({ color:0xff2020, transparent:true, opacity:0.35, depthWrite:false }));
+  m.rotation.x = -Math.PI/2; m.position.set(x,0.05,z); G.enemies.add(m);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,0.01,d)), new THREE.LineBasicMaterial({ color:0xff4040 }));
+  e.position.set(x,0.06,z); G.enemies.add(e);
+}
+label('CRANE DROP ZONES (phase 2)', 0, 0.4, -34, '#ff6a6a', 0.6);
+// lights (markers always; actual lights only in noir mode)
+const amb = new THREE.HemisphereLight(0xffffff, 0x404040, 1.6); scene.add(amb);
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(20,50,15); sun.castShadow = true;
+sun.shadow.camera.left=-60; sun.shadow.camera.right=60; sun.shadow.camera.top=60; sun.shadow.camera.bottom=-60; sun.shadow.camera.far=200; sun.shadow.mapSize.set(2048,2048);
+scene.add(sun);
+const noirLights = [];
+for (const [n,x,y,z,c,I,d,kind] of L.lights) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.15,10,8), new THREE.MeshBasicMaterial({ color:c }));
+  m.position.set(x,y,z); G.lights.add(m);
+  const pl = new THREE.PointLight(c, 0, d, 1.5); pl.position.set(x,y,z); pl.userData = { I, kind }; scene.add(pl); noirLights.push(pl);
+}
+
+// ---------- UI ----------
+const layerRow = document.getElementById('layers');
+for (const n of ['Enemies','Pickups','Triggers','Path','Lights','Labels']) {
+  const b = document.createElement('button'); b.textContent = n; b.className = 'on';
+  b.onclick = ()=>{ layers[n].visible = !layers[n].visible; b.classList.toggle('on', layers[n].visible); };
+  layerRow.appendChild(b);
+}
+let look = 'grey';
+function setLook(l) {
+  look = l; document.querySelectorAll('[data-look]').forEach(b=>b.classList.toggle('on', b.dataset.look===l));
+  const noir = l==='noir';
+  amb.intensity = noir? 0.12 : 1.6; sun.intensity = noir? 0.05 : 1.2;
+  renderer.toneMappingExposure = noir? 1.3 : 1.0;
+  noirLights.forEach(p=>p.intensity = noir? p.userData.I : 0);
+}
+document.querySelectorAll('[data-look]').forEach(b=>b.onclick=()=>setLook(b.dataset.look));
+function setCam(m) {
+  document.querySelectorAll('[data-cam]').forEach(b=>b.classList.toggle('on', b.dataset.cam===m));
+  if (m==='top')   { camera.position.set(0,150,-1.99); controls.target.set(0,0,-2); }
+  if (m==='game')  { camera.position.set(3,17,26); controls.target.set(3,0,17); }
+  if (m==='arena') { camera.position.set(0,42,-2); controls.target.set(0,0,-22); }
+  if (m==='iso')   { camera.position.set(-55,60,45); controls.target.set(0,0,-6); }
+  controls.update();
+}
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
+setCam('top');
+window.__lvl = { setCam, setLook, layers };
+
+const clock = new THREE.Clock();
+(function tick(){
+  const t = clock.getElapsedTime();
+  G.pickups.children.forEach(m=>{ if(m.userData.spin) m.rotation.y = t*2; });
+  if (look==='noir') noirLights.forEach((p,i)=>{
+    const k = p.userData.kind;
+    if (k==='flicker') p.intensity = p.userData.I * (Math.sin(t*23+i*7)>0.7 || Math.random()<0.04 ? 0.15 : 1);
+    if (k==='police') { p.color.setHex(Math.sin(t*6)>0? 0x3050ff : 0xff2030); }
+  });
+  controls.update(); renderer.render(scene,camera); requestAnimationFrame(tick);
+})();
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+</script>
+</body>
+</html>
