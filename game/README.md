@@ -22,6 +22,8 @@ Edit a layout once and the blockout viewer and the game both change.
 | Aim | Right thumb (floating stick, rests in the bottom-right corner; aim assist snaps to targets) | Mouse |
 | Fire | Depends on the shooting mode, see below | Click (or auto-fire) |
 | **Jump** | JUMP | Space |
+| **Melee** (enemy within 2.2 m) | MELEE (pops up when someone is in reach) | F / right-click |
+| **Take cover** | Push into a wall | Push into a wall |
 | Switch weapon | SWAP, or tap a weapon chip | 1–4, Q, mouse wheel |
 | Bullet Time | BULLET TIME | Shift |
 | Dead-Eye (full Focus) | DEAD-EYE | E |
@@ -41,6 +43,25 @@ Edit a layout once and the blockout viewer and the game both change.
 - He keeps shooting the whole time, at full fire rate.
 - **In Bullet Time** the dive is slower and floatier (about 1.05 s in the air plus a 0.7 s roll, instead of 0.48 s plus 0.34 s), while the world crawls at 30%.
 - On phones a soft shadow under Ash shows his height while he's in the air.
+
+**Melee: punch, punch, kick**
+- The MELEE button only appears when an enemy is within arm's reach. Tap within 0.6 s of the last hit to chain the combo.
+- Punches do 30 damage and stagger the target for 0.55 s, so they can't shoot. The kick does 60 damage, knocks the target back 1.8 m and stuns for 1.2 s.
+- Armoured enemies and bosses take 60% damage and barely flinch.
+- A melee kill gives +10 Focus.
+
+**Cover**
+- Push into any wall or tall object (1.1 m or higher) for a moment. Ash turns his back to it and crouches, and an "IN COVER" tag appears.
+- Incoming bullets do **30%** damage and enemies aim worse.
+- Firing pops him out: he turns to aim, and the protection drops until 0.35 s after his last shot.
+- Push along the wall to shuffle sideways. Move away from it, jump or melee to leave cover.
+
+**Pacing (time to breathe and react)**
+- Enemies wait 0.9–2.3 s after spotting you before their first shot.
+- Every shot has a **0.4 s white glint** at the muzzle first, and riflemen keep their laser.
+- **No more than three** enemies can start an attack in the same second. The rest reposition.
+- Enemy cooldowns are 25% longer, and their bullets are 12% slower, so jumps and cover read clearly.
+- Health starts coming back 3 s after your last hit, at 9 HP/s.
 
 **Movement feel:** Ash accelerates and brakes smoothly, slides along walls, and leans into his run. The sticks have a dead zone and an eased response curve, so small thumb movements give fine control.
 

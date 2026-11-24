@@ -86,10 +86,10 @@ html, body { height: 100%; margin: 0; background: var(--ink); color: var(--paper
 .stick.active { opacity: 1; }
 /* Landscape: buttons sit in a row between the two sticks, left of the aim stick. Portrait: they stack above the aim stick. */
 #btns { position: absolute; right: calc(196px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  display: grid; grid-template-areas: "dead dead dead" "swap bt jump"; gap: 10px; align-items: end; justify-items: center; }
+  display: grid; grid-template-areas: "melee dead dead" "swap bt jump"; gap: 10px; align-items: end; justify-items: center; }
 @media (orientation: portrait) {
   #btns { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(196px + env(safe-area-inset-bottom, 0px));
-    grid-template-areas: "dead dead" "swap bt" ". jump"; justify-items: end; }
+    grid-template-areas: "dead dead" "swap bt" "melee jump"; justify-items: end; }
 }
 #btns button { pointer-events: auto; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); background: var(--glass); color: var(--paper);
   font: 700 12px/1.05 var(--ui); letter-spacing: .06em; width: 62px; height: 62px; touch-action: none; }
@@ -98,6 +98,11 @@ html, body { height: 100%; margin: 0; background: var(--ink); color: var(--paper
 #bSwap { grid-area: swap; }
 #bBT { grid-area: bt; border-color: var(--amber) !important; color: var(--amber) !important; }
 #bBT.on { background: rgba(255,177,74,.35) !important; }
+#bMelee { grid-area: melee; width: 70px !important; height: 70px !important; border-color: #fff !important; background: rgba(255,255,255,.18) !important;
+  font-size: 13px !important; opacity: 0; transform: scale(.6); pointer-events: none !important; transition: opacity .12s, transform .12s; }
+#bMelee.show { opacity: 1; transform: scale(1); pointer-events: auto !important; box-shadow: 0 0 18px rgba(255,255,255,.5); }
+#coverTag { font: 700 12px/1 var(--ui); letter-spacing: .2em; color: #8fd0ff; opacity: 0; transition: opacity .2s; }
+#coverTag.on { opacity: 1; }
 #bJump { grid-area: jump; width: 74px !important; height: 74px !important; border-color: var(--cap) !important; }
 #bFire { position: absolute; right: calc(34px + env(safe-area-inset-right, 0px)); bottom: calc(34px + env(safe-area-inset-bottom, 0px));
   width: 110px; height: 110px; border-radius: 50%; border: 3px solid var(--cap); background: rgba(224,52,42,.28); color: #fff;
@@ -165,6 +170,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <div class="bar focus" id="focusBar"><i id="focusFill"></i></div>
     <div class="ammo" id="ammo"></div>
     <div id="weapons"></div>
+    <div id="coverTag">IN COVER</div>
   </div>
   <div class="tc"><div id="objective"></div><div id="timer"></div></div>
   <div class="tr"><span id="foes"></span><button class="iconbtn" id="pauseBtn" aria-label="Pause">II</button></div>
@@ -181,6 +187,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <button id="bDead">DEAD-EYE</button>
     <button id="bSwap">SWAP</button>
     <button id="bBT">BULLET<br>TIME</button>
+    <button id="bMelee">MELEE</button>
     <button id="bJump">JUMP</button>
   </div>
   <button id="bFire" hidden>FIRE</button>
@@ -539,7 +546,7 @@ function initAudio() {
 function sfx(kind) {
   if (!actx || !soundOn || sfxBudget > 14) return; sfxBudget++; const t = actx.currentTime;
   const src = actx.createBufferSource(); src.buffer = noiseBuf; const f = actx.createBiquadFilter(), g = actx.createGain();
-  const P_ = { p:[2400,.16,.07], u:[3200,.1,.05], s:[700,.24,.18], r:[1600,.2,.1], e:[1100,.12,.09], x:[260,.9,.6], h:[600,.25,.12] }[kind] || [1500,.1,.08];
+  const P_ = { p:[2400,.16,.07], u:[3200,.1,.05], m:[420,.32,.09], s:[700,.24,.18], r:[1600,.2,.1], e:[1100,.12,.09], x:[260,.9,.6], h:[600,.25,.12] }[kind] || [1500,.1,.08];
   f.type = 'lowpass'; f.frequency.value = P_[0] * (0.9 + Math.random()*0.2); g.gain.setValueAtTime(P_[1], t); g.gain.exponentialRampToValueAtTime(0.001, t + P_[2]);
   src.playbackRate.value = timeScale < 1 ? 0.55 : 1; src.connect(f); f.connect(g); g.connect(actx.destination); src.start(t); src.stop(t + P_[2] + 0.02);
 }
@@ -548,7 +555,7 @@ function sfx(kind) {
 const ash = makeAsh(); scene.add(ash.root);
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false }));
 blob.rotation.x = -Math.PI / 2; scene.add(blob); // soft contact shadow so jumps read on phones (no shadow maps there)
-const P = { x:0, z:0, r:0.4, hp:100, focus:60, aimA:Math.PI, jump:null, jumpCd:0, y:0, vx:0, vz:0, inv:0, reload:0, fireT:0, gun:0, hurtT:0, lastHit:0, freeBT:0, weapon:'pistols', inv_:{} };
+const P = { x:0, z:0, r:0.4, hp:100, focus:60, aimA:Math.PI, melee:null, comboT:0, comboIdx:0, cover:null, coverPush:0, lastShot:9, yaw:Math.PI, jump:null, jumpCd:0, y:0, vx:0, vz:0, inv:0, reload:0, fireT:0, gun:0, hurtT:0, lastHit:0, freeBT:0, weapon:'pistols', inv_:{} };
 let enemies = [], pickups = [], npcs = [], timers = [], dropped = [], cranePending = [];
 let state = 'title', timeScale = 1, bt = false, deadEye = null, zoneSeen = new Set(), firedEvents = new Set(), checkpoint = null;
 let stats = null, bossRef = null, endingT = -1, endKind = 'normal', spawnPoints = [], radio = null, car = null, flags = {};
@@ -635,6 +642,7 @@ function setupLevel(full) {
     npcs.push(n);
   }
   const danny = npcs.find(n => /danny/i.test(n.name)); if (danny && flags.danny) danny.root.position.set(checkpoint.x + 1, 0, checkpoint.z + 1);
+  Object.assign(P, { melee: null, cover: null, coverPush: 0, comboT: 0, lastShot: 9 });
   Object.assign(P, { x: checkpoint.x, z: checkpoint.z, hp: 100, jump: null, y: 0, vx: 0, vz: 0, inv: 1, reload: 0, aimA: Math.PI, freeBT: 0 });
   bt = false; deadEye = null; timeScale = 1; bossRef = null; endingT = -1; endKind = 'normal';
   $('bossbar').hidden = true; $('timer').textContent = ''; setObjective(''); camPos.set(P.x, 18, P.z + 10);
@@ -649,7 +657,8 @@ addEventListener('keydown', e => {
   if (state === 'play') {
     if (e.code === 'Space') { e.preventDefault(); jump(); }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleBT();
-    if (e.code === 'KeyE' || e.code === 'KeyF') startDeadEye();
+    if (e.code === 'KeyE') startDeadEye();
+    if (e.code === 'KeyF' || e.code === 'KeyV') melee();
     if (e.code === 'KeyQ') cycleWeapon(1);
     if (/^Digit[1-4]$/.test(e.code)) equip(WORDER[+e.code.slice(5) - 1]);
     if (e.code === 'KeyP' || e.code === 'Escape') pause(true);
@@ -659,7 +668,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('wheel', e => { if (state === 'play') cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.used = true; } });
-renderer.domElement.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { mouse.down = true; mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; } });
+renderer.domElement.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 2) { if (state === 'play') melee(); return; } if (e.pointerType === 'mouse') { mouse.down = true; mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; } });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') mouse.down = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 
@@ -686,7 +695,7 @@ function parkSticks() { // resting spots: bottom-left and bottom-right corners, 
   if (stickR.id === null) { stickR.el.style.left = (innerWidth - 92 - insR) + 'px'; stickR.el.style.top = (innerHeight - 96) + 'px'; stickR.el.classList.add('parked'); }
 }
 function tapBtn(id, fn) { $(id).addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (state === 'play') fn(); }); }
-tapBtn('bJump', () => jump()); tapBtn('bBT', () => toggleBT()); tapBtn('bDead', () => startDeadEye()); tapBtn('bSwap', () => cycleWeapon(1));
+tapBtn('bJump', () => jump()); tapBtn('bMelee', () => melee()); tapBtn('bBT', () => toggleBT()); tapBtn('bDead', () => startDeadEye()); tapBtn('bSwap', () => cycleWeapon(1));
 
 // FIRE button (fire-button mode): hold to shoot
 { const fb = $('bFire');
@@ -732,10 +741,68 @@ function updateWeaponHud() {
     b.innerHTML = `${WEAPONS[k].short}<b>${!inv ? '—' : k === 'pistols' ? '∞' : inv.mag + inv.reserve}</b>`;
   }
 }
+// ---------- MELEE: punch, punch, kick. Only when an enemy is in arm's reach.
+const MELEE_RANGE = 2.2;
+function meleeTarget() {
+  let best = null, bd = MELEE_RANGE;
+  for (const e of enemies) { if (!targetable(e) || e.perch) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd && los(P.x, P.z, e.x, e.z)) { bd = d; best = e; } }
+  return best;
+}
+function melee() {
+  if (P.melee || P.jump || deadEye) return;
+  const t = meleeTarget(); if (!t) return;
+  const idx = P.comboT > 0 ? (P.comboIdx + 1) % 3 : 0; P.comboIdx = idx;
+  P.melee = { t: 0, idx, target: t, dur: idx === 2 ? 0.44 : 0.28, hitAt: idx === 2 ? 0.2 : 0.12, hit: false };
+  P.aimA = P.yaw = Math.atan2(t.x - P.x, t.z - P.z); P.cover = null; sfx('m');
+}
+function updateMelee(rdt) {
+  P.comboT -= rdt; const M = P.melee; if (!M) return;
+  M.t += rdt; const t = M.target, dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1;
+  P.aimA = Math.atan2(dx, dz);
+  if (M.t < M.hitAt && d > 1.15) { P.vx = dx / d * 5; P.vz = dz / d * 5; } else { P.vx *= 0.5; P.vz *= 0.5; } // step into the blow
+  if (!M.hit && M.t >= M.hitAt) {
+    M.hit = true;
+    if (t.alive && d < MELEE_RANGE + 0.4) {
+      const heavy = t.type === 'armored' || t.kind, dmg = [30, 30, 60][M.idx] * (heavy ? 0.6 : 1);
+      t.stun = t.kind ? 0.15 : (M.idx === 2 ? 1.2 : 0.55); t.windup = 0; t.burst = 0;
+      if (M.idx === 2 && !t.kind) moveActor(t, dx / d * 1.8, dz / d * 1.8, t.r);   // the kick sends them flying
+      spark(t.x, 1.3, t.z, 0xffffff, 8, 4); shake = Math.max(shake, M.idx === 2 ? 0.35 : 0.18); sfx('m');
+      const wasAlive = t.alive; damageEnemy(t, dmg, true);
+      if (wasAlive && !t.alive) { P.focus = Math.min(100, P.focus + 10); toast(M.idx === 2 ? 'KNOCKOUT' : 'TAKEDOWN'); }
+    }
+  }
+  if (M.t >= M.dur) { P.melee = null; P.comboT = 0.6; }
+}
+// ---------- COVER: push into a wall and Ash puts his back to it. Shots hurt far less until he pops out to fire.
+function wallContact(maxD) {
+  let best = null;
+  for (const c of colliders) {
+    if (!solid(c) || c.h < 1.1 || c.perchOf) continue;
+    const px = Math.max(c.x1, Math.min(P.x, c.x2)), pz = Math.max(c.z1, Math.min(P.z, c.z2)), dx = P.x - px, dz = P.z - pz, d = Math.hypot(dx, dz);
+    if (d > 1e-4 && d < maxD && (!best || d < best.d)) best = { d, nx: dx / d, nz: dz / d };
+  }
+  return best;
+}
+function updateCover(rdt, mv) {
+  if (P.jump || P.melee) { P.cover = null; P.coverPush = 0; return; }
+  const mx = Math.sin(mv.a), mz = Math.cos(mv.a), pushing = mv.len > 0.45;
+  if (!P.cover) {
+    const w = pushing ? wallContact(P.r + 0.08) : null;
+    if (w && -(mx * w.nx + mz * w.nz) > 0.55) { P.coverPush += rdt; if (P.coverPush > 0.16) { P.cover = { nx: w.nx, nz: w.nz }; P.coverPush = 0; if (!(flags.coverToldT > stats.t)) { flags.coverToldT = stats.t + 6; toast('COVER'); } } }
+    else P.coverPush = 0;
+    return;
+  }
+  const w = wallContact(P.r + 0.2);
+  if (!w || w.nx * P.cover.nx + w.nz * P.cover.nz < 0.6) { P.cover = null; return; }             // slid off the end of the wall
+  P.cover.nx = w.nx; P.cover.nz = w.nz;
+  if (pushing && mx * w.nx + mz * w.nz > 0.35) { P.cover = null; return; }                          // stepped away from the wall
+  const sp = Math.hypot(P.vx, P.vz); if (sp > 3.2) { P.vx *= 3.2 / sp; P.vz *= 3.2 / sp; }       // shuffle along the wall
+}
+const hidden = () => P.cover && P.lastShot > 0.35;
 // Jump: a diving dodge in the direction you're moving (backwards if you're standing still), then a roll.
 // Ash keeps shooting the whole time. In Bullet Time the whole move plays in slow motion.
 function jump() {
-  if (P.jump || P.jumpCd > 0 || deadEye) return;
+  if (P.jump || P.jumpCd > 0 || deadEye || P.melee) return;
   const m = moveInput(), slow = bt || P.freeBT > 0;
   const a = m.len > 0.15 ? m.a : P.aimA + Math.PI;
   P.jump = { t: 0, a, slow, air: slow ? 1.05 : 0.48, roll: slow ? 0.7 : 0.34, speed: slow ? 4.6 : 9.5 };
@@ -796,7 +863,7 @@ function fireWeapon() {
   const W = WEAPONS[P.weapon], inv = P.inv_[P.weapon];
   if (P.reload > 0 || P.fireT > 0) return;
   if (inv.mag <= 0) { startReload(); return; }
-  P.fireT = W.rate; inv.mag--; stats.shots++;
+  P.fireT = W.rate; inv.mag--; stats.shots++; P.lastShot = 0;
   const set = ash.sets[P.weapon], mz = P.weapon === 'pistols' ? set.muzzles[[0,2,1,3][P.gun++ % 4]] : set.muzzles[P.gun++ % set.muzzles.length];
   mz.getWorldPosition(wp);
   for (let i = 0; i < W.pellets; i++)
@@ -875,7 +942,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 function activateZone(z) {
   for (const e of enemies) if (e.zone === z && e.alive) {
     if (e.hidden && e.delay && !e.delayArmed) { e.delayArmed = true; after(e.delay.after, () => { if (!e.alive) return; e.x = e.delay.at[0]; e.z = e.delay.at[1]; hideEnemy(e, false); e.active = true; }); }
-    if (!e.hidden) e.active = true;
+    if (!e.hidden && !e.active) { e.active = true; e.cd = Math.max(e.cd, 0.9 + Math.random() * 1.4); } // a beat to react before they open fire
   }
 }
 function inRect(r) { return P.x > r[0] && P.x < r[2] && P.z > r[1] && P.z < r[3]; }
@@ -966,9 +1033,14 @@ function updateCar(rdt) {
 }
 
 // ================================================================== enemy AI
+const PACE = 1.25;                 // enemy cooldowns x1.25: more room to breathe between volleys
+const attackLog = [];              // when enemies last started an attack
+function attackersNow() { while (attackLog.length && attackLog[0] < stats.t - 1.1) attackLog.shift(); return attackLog.length; }
+function glint(e, toP) { const sc = e.cfg.scale || 1; spark(e.x + Math.sin(toP) * 0.75 * sc, 1.5 + e.y, e.z + Math.cos(toP) * 0.75 * sc, 0xffffff, 3, 0.8); }
 function enemyFire(e, a, override) {
   const c = override || e.cfg, sc = (e.cfg.scale || 1), mx = e.x + Math.sin(a)*0.7*sc, mz = e.z + Math.cos(a)*0.7*sc, n = c.pellets || 1;
-  for (let i = 0; i < n; i++) spawnBullet(mx, mz, a + (Math.random()-0.5) * c.spread * 2, c.bs * (0.9 + Math.random()*0.2), c.dmg, 'e', { ignore: e.perch, y: 1.45 + (e.y ? 0.6 : 0) });
+  const extra = hidden() ? 0.12 : 0; // harder to hit a man tucked against a wall
+  for (let i = 0; i < n; i++) spawnBullet(mx, mz, a + (Math.random()-0.5) * (c.spread + extra) * 2, c.bs * 0.88 * (0.9 + Math.random()*0.2), c.dmg, 'e', { ignore: e.perch, y: 1.45 + (e.y ? 0.6 : 0) });
   spark(mx, 1.45 + e.y, mz, 0xffc060, 3, 2); sfx(n > 1 ? 's' : 'e');
 }
 function spawnAdds(types, boss) {
@@ -1053,7 +1125,9 @@ function updateEnemy(e, dt) {
   const dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.001, toP = Math.atan2(dx, dz);
   e.losT -= dt; if (e.losT <= 0) { e.losT = 0.15; e.los = los(e.x, e.z, P.x, P.z, e.perch); if (!e.active && e.los && dist < 11) activateZone(e.zone); }
   let vx = 0, vz = 0, spd = c.spd, faceOverride = null, busy = false;
-  if (e.active) {
+  if (e.stun > 0) { e.stun -= dt; m.body.rotation.x = -0.35 * Math.min(1, e.stun * 3); if (e.laser) { scene.remove(e.laser); e.laser = null; e.tele = 0; } }
+  else if (m.body.rotation.x) m.body.rotation.x = 0;
+  if (e.active && !(e.stun > 0)) {
     if (e.kind === 'kane_scripted') { // M1: untouchable, suppressing fire, never moves
       e.cd -= dt; if (e.cd <= 0 && e.los && dist < 22) { e.cd = 2.6; e.burst = 6; e.burstT = 0; e.burstCfg = { dmg: 4, spread: .22, bs: 18 }; }
       if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.08; enemyFire(e, toP, e.burstCfg); } }
@@ -1084,11 +1158,19 @@ function updateEnemy(e, dt) {
       else if (e.tele > 0) {
         e.tele -= dt;
         if (e.laser) { const L = Math.min(dist, 30); e.laser.scale.z = L; e.laser.position.set(e.x + Math.sin(toP)*L/2, 1.45 + e.y*0.5, e.z + Math.cos(toP)*L/2); e.laser.rotation.y = toP; }
-        if (e.tele <= 0) { if (e.laser) { scene.remove(e.laser); e.laser = null; } if (e.los) enemyFire(e, toP); e.cd = c.cd; }
+        if (e.tele <= 0) { if (e.laser) { scene.remove(e.laser); e.laser = null; } if (e.los) enemyFire(e, toP); e.cd = c.cd * PACE; }
+      } else if (e.windup > 0) { // the glint: a split second to see the shot coming
+        e.windup -= dt; if (Math.random() < 0.5) glint(e, toP);
+        if (e.windup <= 0) {
+          if (c.burst) { e.burst = c.burst; e.burstT = 0; }
+          else { enemyFire(e, toP); if (e.kind === 'brutus' && e.phase2) after(0.22, () => e.alive && enemyFire(e, Math.atan2(P.x-e.x, P.z-e.z))); }
+          e.cd = c.cd * PACE;
+        }
       } else if (e.cd <= 0 && e.los && dist < c.range && !e.charge && !e.chargeTele && !(e.kind === 'kane' && e.k.act)) {
-        if (c.tele) { e.tele = c.tele; e.laser = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1), laserMat); scene.add(e.laser); }
-        else if (c.burst) { e.burst = c.burst; e.burstT = 0; e.cd = c.cd; }
-        else { enemyFire(e, toP); if (e.kind === 'brutus' && e.phase2) after(0.22, () => e.alive && enemyFire(e, Math.atan2(P.x-e.x, P.z-e.z))); e.cd = c.cd; }
+        if (!e.kind && attackersNow() >= 3) e.cd = 0.3 + Math.random() * 0.5;            // three guns at a time, the rest reposition
+        else { attackLog.push(stats.t);
+          if (c.tele) { e.tele = c.tele; e.laser = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1), laserMat); scene.add(e.laser); }
+          else { e.windup = e.kind ? 0.28 : 0.4; glint(e, toP); } }
       }
     }
   }
@@ -1127,7 +1209,8 @@ function step(rdt) {
   for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= rdt; if (timers[i].t <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
   // player
   P.jumpCd -= rdt; P.inv -= rdt; P.hurtT -= rdt; P.lastHit += rdt;
-  if (P.lastHit > 4 && P.hp < 100) P.hp = Math.min(100, P.hp + 7 * rdt);
+  P.lastShot += rdt;
+  if (P.lastHit > 3 && P.hp < 100) P.hp = Math.min(100, P.hp + 9 * rdt);
   const mv = moveInput();
   if (P.jump) { // dive (airborne, can't be hit) -> roll -> back on your feet; shooting never stops
     const J = P.jump; J.t += rdt;
@@ -1140,9 +1223,11 @@ function step(rdt) {
     const tvx = Math.sin(mv.a) * len * top, tvz = Math.cos(mv.a) * len * top, k = Math.min(1, rdt * (len > 0 ? 12 : 16));
     P.vx += (tvx - P.vx) * k; P.vz += (tvz - P.vz) * k;
   }
+  updateMelee(rdt);
   const bx = P.x, bz = P.z; moveActor(P, P.vx * rdt, P.vz * rdt, P.r);
+  updateCover(rdt, mv);
   if (Math.abs(P.x - bx) < Math.abs(P.vx * rdt) * 0.3) P.vx *= 0.5; if (Math.abs(P.z - bz) < Math.abs(P.vz * rdt) * 0.3) P.vz *= 0.5; // slide off walls
-  const aim = deadEye ? { a: P.aimA, fire: false } : aimInput();
+  const aim = (deadEye || P.melee) ? { a: P.aimA, fire: false } : aimInput();
   let da = aim.a - P.aimA; da = Math.atan2(Math.sin(da), Math.cos(da)); P.aimA += da * Math.min(1, rdt * (aim.fire ? 22 : 12));
   P.fireT -= rdt;
   if (P.reload > 0) { P.reload -= rdt; if (P.reload <= 0) finishReload(); }
@@ -1217,7 +1302,7 @@ function step(rdt) {
         b.alive = false;
         if (b.hook && b.hook.alive) { const h = b.hook, a = Math.atan2(P.x - h.x, P.z - h.z); hurtPlayer(b.dmg); toast('HOOKED');
           P.x = h.x + Math.sin(a) * 1.6; P.z = h.z + Math.cos(a) * 1.6; circleResolve(P, P.r); after(0.35, () => { if (h.alive && Math.hypot(P.x-h.x, P.z-h.z) < 2.4) { P.inv = 0; hurtPlayer(12); } }); }
-        else hurtPlayer(b.dmg);
+        else { if (hidden()) spark(P.x, 1.5, P.z, 0x8fd0ff, 3, 2); hurtPlayer(hidden() ? b.dmg * 0.3 : b.dmg); }
         break;
       }
       const c = pointHit(b.x, b.z, b.ignore, b.from === 'p');
@@ -1236,12 +1321,16 @@ function step(rdt) {
 function endMission(kind, delay) { if (flags.ended) return; flags.ended = true; endKind = kind; endingT = delay; }
 
 // ================================================================== render / camera / HUD
+let meleeUiT = 0;
 function render(rdt) {
-  ash.root.position.set(P.x, P.y, P.z); ash.root.rotation.y = P.aimA;
+  ash.root.position.set(P.x, P.y, P.z);
+  const wantYaw = hidden() ? Math.atan2(P.cover.nx, P.cover.nz) : P.aimA; // back to the wall, facing out; pops out to aim when firing
+  let dy = wantYaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); P.yaw += dy * Math.min(1, rdt * 14); if (P.jump || P.melee) P.yaw = P.aimA;
+  ash.root.rotation.y = P.yaw;
   const spd = state === 'play' ? Math.hypot(P.vx, P.vz) : 0, mvSpeed = Math.min(1, spd / 6.4); P.walk = (P.walk || 0) + rdt * 11 * mvSpeed;
   const J = P.jump;
   // direction of travel in Ash's own frame (he always faces where he aims)
-  const travelA = J ? J.a : Math.atan2(P.vx, P.vz), d = travelA - P.aimA;
+  const travelA = J ? J.a : Math.atan2(P.vx, P.vz), d = travelA - P.yaw;
   const axis = new THREE.Vector3(Math.cos(d), 0, -Math.sin(d)); // tipping around this axis leans him toward the travel direction
   let tip = 0;
   if (J && J.t < J.air) tip = Math.min(1, J.t / (J.air * 0.35)) * 1.2;                                   // stretch out into the dive
@@ -1250,7 +1339,16 @@ function render(rdt) {
   ash.pivot.quaternion.setFromAxisAngle(axis, tip);
   const tuck = J ? 0.9 : 0, sw = !J && mvSpeed > 0.1 ? Math.sin(P.walk) * 0.6 * mvSpeed : 0;
   ash.legs[0].rotation.x = sw + tuck; ash.legs[1].rotation.x = -sw + tuck;
-  ash.body.position.y = -0.95 + (!J && mvSpeed > 0.1 ? Math.abs(Math.sin(P.walk)) * 0.04 : 0);
+  let crouch = 0;
+  if (hidden()) { crouch = 0.22; ash.pivot.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.12)); } // lean back on the wall
+  if (P.melee) { // punch left, punch right, then a front kick
+    const M = P.melee, k = Math.sin(Math.min(1, M.t / M.dur) * Math.PI);
+    if (M.idx < 2) ash.pivot.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.25 * k, (M.idx ? -0.7 : 0.7) * k, 0)));
+    else { ash.legs[1].rotation.x = -1.7 * k; ash.pivot.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.3 * k)); }
+  }
+  ash.body.position.y = -0.95 - crouch + (!J && mvSpeed > 0.1 ? Math.abs(Math.sin(P.walk)) * 0.04 : 0);
+  $('coverTag').classList.toggle('on', !!hidden());
+  meleeUiT -= rdt; if (meleeUiT <= 0) { meleeUiT = 0.1; $('bMelee').classList.toggle('show', state === 'play' && !!meleeTarget()); }
   blob.position.set(P.x, 0.03, P.z); blob.scale.setScalar(1 - Math.min(0.5, P.y * 0.5)); blob.material.opacity = 0.42 - P.y * 0.18;
   ash.root.visible = !(P.inv > 0 && !J && Math.floor(stats.t * 20) % 2 && state === 'play' && P.inv < 0.9);
   const portrait = innerHeight > innerWidth, H = portrait ? 21 : 15.5, back = portrait ? 9 : 9.5;
@@ -1297,7 +1395,7 @@ function start(n, full = true) {
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause'); } else if (!on && state === 'paused') { state = 'play'; show(null); last = performance.now(); } }
 function die() {
   state = 'dead';
-  const tips = ['JUMP dives the way you are moving. Bullets can\'t touch you in the air, and you keep shooting.', 'Bullet Time slows everything but you. Use it when you open a door.',
+  const tips = ['Push into a wall to take cover. Shots barely hurt until you pop out to fire.', 'Up close, MELEE: punch, punch, kick. The kick knocks them flat.', 'JUMP dives the way you are moving. Bullets can\'t touch you in the air, and you keep shooting.', 'Bullet Time slows everything but you. Use it when you open a door.',
                 'Dead-Eye kills up to six targets in sight. Save it for a crowded room.', 'Armoured thugs shrug off pistols. Swap to the shotgun or rifle.',
                 'Kane\'s front plates stop bullets. Get behind him and hit the glowing canister.', 'A red strip on the floor means a charge. Step sideways.'];
   $('deadTip').textContent = tips[stats.deaths % tips.length]; setTimeout(() => show('dead'), 600);
@@ -1386,9 +1484,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 renderFireModes();
 $('optSound').addEventListener('change', e => { soundOn = e.target.checked; });
 $('controlsHelp').innerHTML = isTouch
-  ? '<div><b>Left thumb</b> move</div><div><b>Right thumb</b> aim</div><div><b>JUMP</b> dive and roll, still shooting</div><div><b>SWAP</b> or tap a weapon</div><div><b>BULLET TIME</b> slow the room</div><div><b>DEAD-EYE</b> at full Focus</div>'
-  : '<div><b>WASD</b> move</div><div><b>Mouse</b> aim · <b>Click</b> fire</div><div><b>Space</b> jump (dive + roll)</div><div><b>1–4 / Q / wheel</b> weapons</div><div><b>Shift</b> bullet time</div><div><b>E</b> Dead-Eye</div>';
-$('hint').textContent = isTouch ? '' : 'WASD move · mouse aim · click fire · Space jump · 1-4 / Q weapons · Shift bullet time · E Dead-Eye · P pause';
+  ? '<div><b>Left thumb</b> move</div><div><b>Right thumb</b> aim</div><div><b>JUMP</b> dive and roll, still shooting</div><div><b>MELEE</b> appears up close: punch, punch, kick</div><div><b>Push into a wall</b> to take cover</div><div><b>SWAP</b> or tap a weapon</div><div><b>BULLET TIME</b> slow the room</div><div><b>DEAD-EYE</b> at full Focus</div>'
+  : '<div><b>WASD</b> move</div><div><b>Mouse</b> aim · <b>Click</b> fire</div><div><b>Space</b> jump (dive + roll)</div><div><b>F / right-click</b> melee up close</div><div><b>Push into a wall</b> to take cover</div><div><b>1–4 / Q / wheel</b> weapons</div><div><b>Shift</b> bullet time</div><div><b>E</b> Dead-Eye</div>';
+$('hint').textContent = isTouch ? '' : 'WASD move · mouse aim · click fire · Space jump · F melee · 1-4 / Q weapons · Shift bullet time · E Dead-Eye · P pause';
 
 function boot() {
   if (isTouch) document.body.classList.add('touchui');
