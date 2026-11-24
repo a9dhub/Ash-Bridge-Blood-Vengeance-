@@ -78,6 +78,14 @@ Edit a layout once and the blockout viewer and the game both change.
 
 **Final boss systems (Mission 7):** `game.waves` (money tables fund waves of guards), `game.hostage` (trust meter: shots near the daughter cost 25%), and the quick-draw **standoff** (time stops; fire when the ring hits the gold band).
 
+**Animation:** every character has hips, knees and a shoulder pivot. A shared walk cycle (`gait`) drives the stride, with knees folding on the forward swing, the weight bobbing and the free arm counter-swinging. Ash's guns sit at low-ready while he runs, come up to aim, and kick back with recoil. The pelvis twists and sways, he breathes at rest, and his knees absorb landings. Enemies ease into and out of movement, raise their gun arm in a fight, flinch when hit, and on death buckle at the knees and topple away from the shot.
+
+**Effects:** rain in outdoor areas, with lightning and thunder. Muzzle smoke, ejected brass, blood splats (capped at 70) and dust from wall hits.
+
+**Audio (all synthesized, no files):** separate music, effects and ambience buses. Gunshots are layered per weapon. Footsteps, a rain bed, thunder, and a looping D-minor noir score whose drums and hats come in when a fight starts.
+
+**Progress and settings:** missions unlock as you beat them, and **Continue** resumes your furthest one. Settings has difficulty (Story ×0.55 damage taken and ×0.8 enemy HP, Normal, Noir ×1.35 and ×1.2), master, music and effects volume, touch control size, shooting mode and "Unlock all missions". Everything is saved per device. If the browser blocks storage, all missions stay open.
+
 **Facing:** on desktop Ash faces the way he walks. Holding fire turns his torso to the mouse, and his legs keep stepping toward the walking direction (walking backwards if you move away from where you aim).
 
 **Movement feel:** Ash accelerates and brakes smoothly, slides along walls, and leans into his run. The sticks have a dead zone and an eased response curve, so small thumb movements give fine control.
