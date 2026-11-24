@@ -173,7 +173,7 @@ window.MISSIONS[4].game = {
   },
   end: { kind: 'cliffhanger', zone: 6, rect: [146,0.3,156,2.6] },
   finale: {
-    laserAt: 4, from: [[176,-10], [134,-12]],
+    laserAt: 4, shotAt: 7, from: [[176,-10], [134,-12]],
     lines: [
       ['DANNY', '"Fire escape. North side. Go, go!"'],
       ['DANNY', '"Ash, wait. Take this. Union Station, locker 117. The ledger is inside. If anything happens to me..."'],
@@ -182,10 +182,16 @@ window.MISSIONS[4].game = {
       ['', 'Two green dots slide across the rain. One on Ash. One on Danny.'],
       ['A VOICE IN THE DARK', '"Four guns, Bridge?"'],
       ['ANOTHER VOICE', '"We brought eight."'],
+      ['ASH', '"DOWN!"'],
+      ['', 'Ash tackles Danny over the edge onto the fire escape. Two rounds punch through the spot where they stood. A bullet clips Danny\'s leg.'],
+      ['DANNY', '"Who the hell were they?"'],
+      ['ASH', '"Vane\'s erasers. Twins. They don\'t miss twice."'],
+      ['DANNY', '"The ledger... it has a page on them. Thursday freight. The railyard. Lot 9."'],
+      ['ASH', '"Then that\'s where we go."'],
     ],
   },
   collectibles: {
     "Danny's photo (collectible)": 'A photo: two brothers on a pier, years ago. Both smiling.',
   },
-  next: 'Mission 5, The Midnight Freight. Coming soon.',
+  next: 'The Midnight Freight: the Thursday train at Lot 9, and the twins who missed.',
 };

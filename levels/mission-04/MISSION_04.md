@@ -1,6 +1,6 @@
 # Mission 4: Sins of the Brother
 
-**Act II: Ledger of Debt** · Length about 8–12 min · The Halvorsen tenements, east side, on fire, in the rain · **Ends on a cliffhanger**
+**Act II: Ledger of Debt** · Length about 8–12 min · The Halvorsen tenements, east side, on fire, in the rain · Ends with the rooftop ambush, which leads into Mission 5
 
 ![Plan view: ground, floor 2, floor 3 and roof, left to right](mission04_plan.png)
 ![Noir lighting pass](mission04_noir.png)
@@ -21,10 +21,10 @@ Pike gave up the address: **Danny Bridge**, Ash's brother, is hiding in the Halv
 
 **The twist:** Danny never just gambled the money away. He **stole Vane's ledger**, the book of every judge and cop Vane owns, thinking it would make them even. That theft is why Vane made an example of Ash's family.
 
-**The cliffhanger:** on the roof Danny gives Ash a locker key (*Union Station, locker 117: the ledger*). Then two **green laser dots** settle on the brothers' chests.
+**The rooftop ambush:** on the roof Danny gives Ash a locker key (*Union Station, locker 117: the ledger*). Then two **green laser dots** settle on the brothers' chests.
 > *"Four guns, Bridge?"* … *"We brought eight."*
 
-A gunshot. A white flash. A cut to black. **To be continued…** This leads straight into Mission 5 and **the Hollow Twins** (`design/BOSSES.md` §2).
+Ash shouts *"DOWN!"* (a white flash) and tackles Danny over the edge onto the fire escape. The shots go wide, but one clips Danny's leg. The ledger has a page on the shooters: *Thursday freight, the railyard, Lot 9*. That leads into **Mission 5** and the Hollow Twins. The result screen's **Next mission** button goes straight there.
 
 ---
 
@@ -38,7 +38,7 @@ A gunshot. A white flash. A cut to black. **To be continued…** This leads stra
 | **5. Third floor** | Danny's apartment, 3C | Danny shouts through a barricaded door. **Silas** is breaching it: 1,300 HP, armoured, twin-barrel shotgun, charge telegraph, enraged below 50%. **Apt 3B is on fire.** |
 | **Scene** | after Silas falls | Danny's confession, the twist above. Danny then **follows Ash**. The **roof stairs** at the west end of the hall are locked ("Find Danny first.") until now. |
 | **6. Roof** | water tower, AC units | A searchlight and police lights far below. An Uzi thug, a pistol, a shotgunner by the door, and a **sniper on the water tower**. Clear it, then take Danny to the **fire escape** (the red strip on the north edge). |
-| **Finale** | fire escape | The locker key, the lasers, the twins' voices, the gunshot. **"To be continued…"** with the mission stats. |
+| **Finale** | fire escape | The locker key, the lasers, the twins' voices, Ash tackling Danny to safety, then the lead into Mission 5. |
 
 ## New gameplay in this mission
 | Feature | Detail |
@@ -47,7 +47,7 @@ A gunshot. A white flash. A cut to black. **To be continued…** This leads stra
 | **Stairs** | Fade, then teleport. Each new floor saves a checkpoint. A stair can require a story flag (the roof needs Danny). |
 | **Mid-mission scene** | A boss's death can trigger a dialogue scene that sets a story flag, then returns you to play. |
 | **Follower** | Danny follows a step behind Ash, changes floors with him, and can't be hurt. |
-| **Cliffhanger ending** | The final scene draws sniper lasers onto Ash and Danny, cuts to black, and ends on a "To be continued…" screen. |
+| **Finale scene** | The final scene draws sniper lasers onto Ash and Danny, then a white-flash "shot" moment. A `finale.tbc: true` setting can still end a mission on a "To be continued…" card. |
 
 ## Encounter summary
 | Zone | Enemies |
@@ -66,4 +66,4 @@ A gunshot. A white flash. A cut to black. **To be continued…** This leads stra
 - [ ] Fire spread VFX and smoke that cuts visibility, plus sprinklers as a possible counter
 - [ ] Silas: breach animation on Danny's door, charge stun when he hits a wall
 - [ ] Danny's companion behaviour: take cover, follow, never block doorways
-- [ ] Finale cinematic: laser sight VFX, the twins' voice-over, hard cut to black, "To be continued" card
+- [ ] Finale cinematic: laser sight VFX, the twins' voice-over, the tackle over the edge onto the fire escape
