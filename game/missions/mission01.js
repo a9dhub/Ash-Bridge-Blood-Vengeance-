@@ -112,7 +112,7 @@ window.MISSIONS[1] = {
 
 // ---- gameplay (read by game/play.html; ignored by the blockout viewer)
 window.MISSIONS[1].zones = [ // [zone, x1,z1,x2,z2, objective, subtitle]
-  [1, -8,-12, 2,-4, 'Get up. Fight back.', 'ASH: "Stay with me... They took her. They TOOK her."'],
+  [1, -8,-12, 2,-4, 'Get up. Fight back.', 'ASH: "Sarah, stay with me... They took Maya. They TOOK her."'],
   [2,  2,-12,4.5,-4, 'Get to the front door', 'They\'re coming up the hall.'],
   [2, 4.5,-12, 8, 0, 'Get to the front door', ''],
   [2, -2, -4,4.5, 0, 'Get to the front door', ''],
@@ -126,7 +126,7 @@ window.MISSIONS[1].game = {
   bosses: { KANE: { kind: 'kane_scripted', name: 'KANE' } },
   events: [
     { rect: [2.5,-4,4.5,-2], bt: 1.6, toast: 'BREACH', sub: 'The study door bursts open.' },
-    { rect: [0,-0.5,3,1.5],  bt: 2.0, sub: 'DAUGHTER: "DAAAD!"' },
+    { rect: [0,-0.5,3,1.5],  bt: 2.0, sub: 'MAYA: "DAAAD!"' },
     { rect: [-2,8.5,5,11],   focus: 100, toast: 'DEAD-EYE READY', sub: 'Full Focus. Mark them all: E or DEAD-EYE.' },
   ],
   delayed: { L3: { after: 6, at: [-4,-11.2] } },

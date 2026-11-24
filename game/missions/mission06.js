@@ -194,7 +194,7 @@ window.MISSIONS[6].game = {
       ['', 'The gunship spins down into the street. A fireball climbs the glass.'],
       ['DANNY', '"Ash! The other pad!"'],
       ['', 'Behind the fence, Vane\'s private helicopter lifts off. A small face presses against the window.'],
-      ['DAUGHTER', '"DAAAD!"'],
+      ['MAYA', '"DAAAD!"'],
       ['ASH', '"NO!"'],
       ['VANE (loudspeaker)', '"Bring me my ledger, Mr. Bridge. You know where to find me. Everyone does."'],
       ['DANNY', '"We\'ll get her back. Together this time. I swear it."'],

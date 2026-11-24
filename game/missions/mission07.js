@@ -132,7 +132,7 @@ window.MISSIONS[7].game = {
     ['VANE', '"Everything has a price, Mr. Bridge. Name yours."'],
     ['ASH', '"You can\'t afford it."'],
     ['', 'Ash holsters all four pistols. Danny keeps his on Vane.'],
-    ['DAUGHTER', '"...Dad?"'],
+    ['MAYA', '"...Dad?"'],
     ['ASH', '"I\'m here, baby. I\'ve got you. It\'s over."'],
     ['DANNY', '"And the ledger? Every judge and cop he owns is in that book."'],
   ],
