@@ -239,6 +239,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 <script src="missions/mission03.js"></script>
 <script src="missions/mission04.js"></script>
 <script src="missions/mission05.js"></script>
+<script src="missions/mission06.js"></script>
 <script>
 (function () {
 'use strict';
@@ -258,7 +259,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a0610);
 scene.fog = new THREE.Fog(0x0a0610, 22, 50);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 130);
-scene.add(new THREE.HemisphereLight(0x6050a0, 0x100608, 0.34));
+const hemi = new THREE.HemisphereLight(0x6050a0, 0x100608, 0.34); scene.add(hemi);
+const ashGlow = new THREE.PointLight(0x7090ff, 0, 5, 2); scene.add(ashGlow);
 const moon = new THREE.DirectionalLight(0x8090ff, 0.36);
 moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
 Object.assign(moon.shadow.camera, { left:-18, right:18, top:18, bottom:-18, far:60 });
@@ -281,7 +283,7 @@ function textSprite(text, color, h) {
 }
 
 // ================================================================== level build
-let MN = 0, D = null, G = null, train = null, twinS = { phase: 1, swapT: 30, turn: 0, turnT: 0, deadAt: {} }, bossList = [];
+let MN = 0, D = null, G = null, vaneHeli = null, train = null, twinS = { phase: 1, swapT: 30, turn: 0, turnT: 0, deadAt: {} }, bossList = [];
 let colliders = [], explosives = [], walkRects = [], neonLights = [], propsByName = {}, nav = null, fireMeshes = [], finaleMeshes = [];
 const WALL_H = 1.3, WT = 0.3;
 const glassMat = new THREE.MeshLambertMaterial({ color: 0x6fd0ff, transparent: true, opacity: 0.22, emissive: 0x103040 });
@@ -295,13 +297,14 @@ function buildLevel(n) {
     box(x2-x1, 0.1, z2-z1, /water/i.test(name) ? new THREE.MeshLambertMaterial({ color: c, emissive: 0x020812 }) : c, (x1+x2)/2, -0.05, (z1+z2)/2, level, false);
     if (!/water/i.test(name)) walkRects.push([x1,z1,x2,z2]);
   }
-  for (const [x1,z1,x2,z2,gaps,wc,glass] of D.walls) {
+  for (const [x1,z1,x2,z2,gaps,wc,glass,breakable] of D.walls) {
     const horiz = z1 === z2, a0 = horiz ? x1 : z1, a1 = horiz ? x2 : z2, cuts = [a0, ...gaps.flat(), a1];
     for (let i = 0; i < cuts.length; i += 2) {
       const s = cuts[i], e = cuts[i+1]; if (e - s < 0.01) continue;
       const mid = (s+e)/2, len = e - s, h = glass ? 2.4 : WALL_H, mat = glass ? glassMat : lam(wc || 0x8a7f86);
-      if (horiz) { box(len+WT, h, WT, mat, mid, h/2, z1, level, !glass); colliders.push({ x1:s-WT/2, x2:e+WT/2, z1:z1-WT/2, z2:z1+WT/2, h:3, glass }); }
-      else       { box(WT, h, len+WT, mat, x1, h/2, mid, level, !glass); colliders.push({ x1:x1-WT/2, x2:x1+WT/2, z1:s-WT/2, z2:e+WT/2, h:3, glass }); }
+      const gm = breakable ? glassMat.clone() : mat;
+      if (horiz) { const w = box(len+WT, h, WT, gm, mid, h/2, z1, level, !glass); colliders.push({ x1:s-WT/2, x2:e+WT/2, z1:z1-WT/2, z2:z1+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
+      else       { const w = box(WT, h, len+WT, gm, x1, h/2, mid, level, !glass); colliders.push({ x1:x1-WT/2, x2:x1+WT/2, z1:s-WT/2, z2:e+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
     }
     if (!glass) for (const [s,e] of gaps) { const mid = (s+e)/2;
       if (horiz) box(e-s, 0.02, 0.4, 0xb08a3a, mid, 0.02, z1, level, false); else box(0.4, 0.02, e-s, 0xb08a3a, x1, 0.02, mid, level, false); }
@@ -311,6 +314,7 @@ function buildLevel(n) {
     const m = box(w,h,d, explosive ? new THREE.MeshLambertMaterial({ color:c, emissive:0x501000 }) : c, x,h/2,z, level);
     const col = { x1:x-w/2, x2:x+w/2, z1:z-d/2, z2:z+d/2, h, prop:m, name };
     if (explosive) { col.explosive = true; col.hp = 40; col.alive = true; explosives.push(col); }
+    if (/fuse box/i.test(name)) { col.fuse = true; col.hp = 15; m.material = new THREE.MeshLambertMaterial({ color: c, emissive: 0x403000 }); }
     colliders.push(col); propsByName[name] = col;
     if (name === 'Card table') box(w*0.8, 0.02, d*0.7, 0x2f8a55, x, h+0.01, z, level, false);
   }
@@ -323,6 +327,8 @@ function buildLevel(n) {
   for (const [t,c,h,x,y,z] of (G.signs || [])) { const s = textSprite(t, c, h); s.position.set(x,y,z); level.add(s); }
   const k = G.lightScale || 1/30;
   neonLights = D.lights.map(([n,x,y,z,c,I,d,kind]) => { const p = new THREE.PointLight(c, I*k, d*1.1, 1.6); p.position.set(x,y,z); p.userData = { base: I*k, kind }; scene.add(p); return p; });
+  vaneHeli = null;
+  if (G.vaneChopper) { vaneHeli = makeHeli(0xe8e0d0); vaneHeli.root.position.set(G.vaneChopper.x, 0.1, G.vaneChopper.z); level.add(vaneHeli.root); }
   train = null;
   if (G.train) { const T = G.train; train = { off: 0, cars: [], warned: false };
     T.cars.forEach((len, i) => {
@@ -480,6 +486,7 @@ const ET = {
   shotgun: { hp:80,  spd:4.3, range:6.5,keep:2.2, cd:1.7, pellets:6, dmg:7, spread:.42, bs:17, col:0xff8a2a },
   rifle:   { hp:55,  spd:2.6, range:22, keep:13,  cd:2.6, tele:.8, dmg:20, spread:.015, bs:32, col:0x3fd17a },
   armored: { hp:220, spd:2.3, range:10, keep:5, cd:1.9, burst:3, gap:.12, dmg:7, spread:.1, bs:19, col:0x9aa0a8, scale:1.15 },
+  heli:    { hp:1600, spd:0, range:40, keep:10, cd:3, dmg:5, spread:.12, bs:24, col:0xff2a6a },
   twin:    { hp:900,  spd:4.2, range:12, keep:4.5, cd:1.4, burst:4, gap:.08, dmg:6, spread:.14, bs:21, col:0xffffff, scale:1.05 },
   boss:    { hp:1100, spd:2.9, range:7.5,keep:2.4, cd:1.5, pellets:9, dmg:8, spread:.55, bs:17, col:0xff2aa0, scale:1.4 },
 };
@@ -523,7 +530,7 @@ const bMat = c => bMats[c] || (bMats[c] = new THREE.MeshBasicMaterial({ color: c
 function spawnBullet(x, z, ang, spd, dmg, from, o = {}) {
   let b = bullets.find(b => !b.alive);
   if (!b) { b = { mesh: new THREE.Mesh(bulletGeo, bMat(0xffe08a)) }; scene.add(b.mesh); bullets.push(b); }
-  Object.assign(b, { alive:true, x, z, vx: Math.sin(ang)*spd, vz: Math.cos(ang)*spd, dmg, from, life: o.life || 1.6, w: o.w || null,
+  Object.assign(b, { ally: !!o.ally, alive:true, x, z, vx: Math.sin(ang)*spd, vz: Math.cos(ang)*spd, dmg, from, life: o.life || 1.6, w: o.w || null,
     pierce: o.pierce || 0, hitSet: null, ignore: o.ignore || null, hook: o.hook || null, knock: o.knock || 0 });
   b.mesh.material = bMat(o.col || (from === 'p' ? 0xffe08a : 0xff5a3a)); b.mesh.visible = true; b.mesh.rotation.y = ang; b.mesh.position.set(x, o.y || 1.45, z);
   b.mesh.scale.set(o.hook ? 3 : 1, o.hook ? 3 : 1, 1);
@@ -559,7 +566,7 @@ function initAudio() {
 function sfx(kind) {
   if (!actx || !soundOn || sfxBudget > 14) return; sfxBudget++; const t = actx.currentTime;
   const src = actx.createBufferSource(); src.buffer = noiseBuf; const f = actx.createBiquadFilter(), g = actx.createGain();
-  const P_ = { p:[2400,.16,.07], u:[3200,.1,.05], m:[420,.32,.09], s:[700,.24,.18], r:[1600,.2,.1], e:[1100,.12,.09], x:[260,.9,.6], h:[600,.25,.12] }[kind] || [1500,.1,.08];
+  const P_ = { p:[2400,.16,.07], u:[3200,.1,.05], m:[420,.32,.09], g:[5200,.22,.25], s:[700,.24,.18], r:[1600,.2,.1], e:[1100,.12,.09], x:[260,.9,.6], h:[600,.25,.12] }[kind] || [1500,.1,.08];
   f.type = 'lowpass'; f.frequency.value = P_[0] * (0.9 + Math.random()*0.2); g.gain.setValueAtTime(P_[1], t); g.gain.exponentialRampToValueAtTime(0.001, t + P_[2]);
   src.playbackRate.value = timeScale < 1 ? 0.55 : 1; src.connect(f); f.connect(g); g.connect(actx.destination); src.start(t); src.stop(t + P_[2] + 0.02);
 }
@@ -583,7 +590,7 @@ let fireHeld = false;
 const after = (t, fn) => timers.push({ t, fn });
 
 function spawnEnemy(def, opts = {}) {
-  const [id, type, x, z, zone] = def, cfg = ET[type], bcfg = (G.bosses || {})[id], m = makeThug(type, bcfg && bcfg.color);
+  const [id, type, x, z, zone] = def, cfg = ET[type], bcfg = (G.bosses || {})[id], m = type === 'heli' ? makeHeli(0x1a1c22) : makeThug(type, bcfg && bcfg.color);
   scene.add(m.root);
   const e = { def, id, type, cfg, x, z, zone, r: 0.4 * (cfg.scale || 1), hp: bcfg && bcfg.hp || cfg.hp, maxHp: bcfg && bcfg.hp || cfg.hp,
     kind: bcfg ? bcfg.kind : null, bname: bcfg ? bcfg.name : null, alive: true, active: false, hidden: false, cd: 1 + Math.random(), m,
@@ -594,6 +601,11 @@ function spawnEnemy(def, opts = {}) {
   const c = colliders.find(c => c.prop && c.h >= 3 && x > c.x1 && x < c.x2 && z > c.z1 && z < c.z2);
   if (c && !e.kind) { e.perch = c; c.perchOf = e; e.y = c.h; }
   if (e.kind === 'twin') { e.role = bcfg.role; if (e.role === 'sniper' && c) perchOn(e, c); }
+  if (type === 'heli') { e.flying = true; e.r = 2.6; e.y = (G.heli && G.heli.y) || 5.5; }
+  if (G.blackout && zone === G.blackout.zone && !e.kind) { // flashlight beam for the blackout
+    e.stealthy = true;
+    const cone = new THREE.Mesh(new THREE.CircleGeometry(9, 18, -Math.PI / 2 - 0.5, 1.0), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+    cone.rotation.x = -Math.PI / 2; cone.position.y = 0.06; cone.visible = false; m.root.add(cone); e.cone = cone; }
   m.root.position.set(x, e.y, z);
   return e;
 }
@@ -760,14 +772,15 @@ function updateWeaponHud() {
 const MELEE_RANGE = 2.2;
 function meleeTarget() {
   let best = null, bd = MELEE_RANGE;
-  for (const e of enemies) { if (!targetable(e) || e.perch) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd && los(P.x, P.z, e.x, e.z)) { bd = d; best = e; } }
+  for (const e of enemies) { if (!targetable(e) || e.perch || e.flying) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd && los(P.x, P.z, e.x, e.z)) { bd = d; best = e; } }
   return best;
 }
 function melee() {
   if (P.melee || P.jump || deadEye) return;
   const t = meleeTarget(); if (!t) return;
   const idx = P.comboT > 0 ? (P.comboIdx + 1) % 3 : 0; P.comboIdx = idx;
-  P.melee = { t: 0, idx, target: t, dur: idx === 2 ? 0.44 : 0.28, hitAt: idx === 2 ? 0.2 : 0.12, hit: false };
+  const silent = !!(t.stealthy && !t.active && flags.dark);
+  P.melee = { t: 0, idx: silent ? 2 : idx, silent, target: t, dur: idx === 2 || silent ? 0.44 : 0.28, hitAt: idx === 2 || silent ? 0.2 : 0.12, hit: false };
   P.aimA = P.yaw = Math.atan2(t.x - P.x, t.z - P.z); P.cover = null; sfx('m');
 }
 function updateMelee(rdt) {
@@ -777,7 +790,8 @@ function updateMelee(rdt) {
   if (M.t < M.hitAt && d > 1.15) { P.vx = dx / d * 5; P.vz = dz / d * 5; } else { P.vx *= 0.5; P.vz *= 0.5; } // step into the blow
   if (!M.hit && M.t >= M.hitAt) {
     M.hit = true;
-    if (t.alive && d < MELEE_RANGE + 0.4) {
+    if (t.alive && d < MELEE_RANGE + 0.4 && M.silent) { killEnemy(t); P.focus = Math.min(100, P.focus + 15); toast('SILENT TAKEDOWN'); spark(t.x, 1.2, t.z, 0x660010, 8, 2); }
+    else if (t.alive && d < MELEE_RANGE + 0.4) {
       const heavy = t.type === 'armored' || t.kind, dmg = [30, 30, 60][M.idx] * (heavy ? 0.6 : 1);
       t.stun = t.kind ? 0.15 : (M.idx === 2 ? 1.2 : 0.55); t.windup = 0; t.burst = 0;
       if (M.idx === 2 && !t.kind) moveActor(t, dx / d * 1.8, dz / d * 1.8, t.r);   // the kick sends them flying
@@ -831,7 +845,7 @@ const targetable = e => e.alive && !e.hidden && !e.invuln;
 function startDeadEye() {
   if (deadEye) return;
   if (P.focus < 100) { toast('DEAD-EYE NEEDS FULL FOCUS'); return; }
-  const t = enemies.filter(e => targetable(e) && Math.hypot(e.x-P.x, e.z-P.z) < 18 && los(P.x, P.z, e.x, e.z, null, true))
+  const t = enemies.filter(e => targetable(e) && Math.hypot(e.x-P.x, e.z-P.z) < 18 && (e.flying || los(P.x, P.z, e.x, e.z, null, true)))
     .sort((a,b) => Math.hypot(a.x-P.x, a.z-P.z) - Math.hypot(b.x-P.x, b.z-P.z)).slice(0, 6);
   if (!t.length) { toast('NO TARGETS IN SIGHT'); return; }
   P.focus = 0; bt = false; const twinKill = t.filter(e => e.kind === 'twin').length >= 2;
@@ -851,7 +865,7 @@ function nearestVisible(maxD, coneA, dirA) {
   for (const e of enemies) {
     if (!targetable(e)) continue; const d = Math.hypot(e.x-P.x, e.z-P.z); if (d > maxD) continue;
     if (coneA !== undefined) { let da = Math.atan2(e.x-P.x, e.z-P.z) - dirA; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > coneA) continue; }
-    if (d < bd && los(P.x, P.z, e.x, e.z, null, true)) { bd = d; best = e; }
+    if (d < bd && (e.flying || los(P.x, P.z, e.x, e.z, null, true))) { bd = d; best = e; }
   }
   return best;
 }
@@ -882,6 +896,7 @@ function fireWeapon() {
   if (P.reload > 0 || P.fireT > 0) return;
   if (inv.mag <= 0) { startReload(); return; }
   P.fireT = W.rate; inv.mag--; stats.shots++; P.lastShot = 0;
+  if (flags.dark) for (const e of enemies) if (e.stealthy && !e.active && e.alive && Math.hypot(e.x - P.x, e.z - P.z) < 13) { alertEnemy(e); e.face = Math.atan2(P.x - e.x, P.z - e.z); }
   const set = ash.sets[P.weapon], mz = P.weapon === 'pistols' ? set.muzzles[[0,2,1,3][P.gun++ % 4]] : set.muzzles[P.gun++ % set.muzzles.length];
   mz.getWorldPosition(wp);
   for (let i = 0; i < W.pellets; i++)
@@ -923,7 +938,7 @@ function damageEnemy(e, d, raw, w, bvx, bvz) {
     }
   }
   e.hp -= d * mult; e.flash = 0.08; P.focus = Math.min(100, P.focus + 2.2);
-  if (!e.active) activateZone(e.zone);
+  if (!e.active) { if (e.stealthy && flags.dark) alertEnemy(e); else activateZone(e.zone); }
   if (e.kind === 'kane' && e.hp <= 0 && !e.k.escape) { e.hp = 1; return; } // always gets to run for the boat
   if (e.hp <= 0) killEnemy(e);
 }
@@ -942,6 +957,7 @@ function killEnemy(e) {
   if (e.kind === 'brutus') { $('bossbar').hidden = true; toast(e.bname + ' DOWN');
     if (G.bossScene && G.bossScene.id === e.id) after(1.4, () => startScene(G.bossScene)); else endMission('normal', 1.6); }
   if (e.kind === 'kane') { $('bossbar').hidden = true; $('timer').textContent = ''; toast('KANE IS DOWN'); e.kneel = true; endMission('normal', 1.6); }
+  if (e.kind === 'gunship') { $('bossbar').hidden = true; toast('GUNSHIP DOWN'); if (e.k.strafe) scene.remove(e.k.strafe.decal); if (e.k.rockets) e.k.rockets.list.forEach(r => scene.remove(r.decal)); endMission('cliffhanger', 2.4); }
   if (e.kind === 'twin') {
     twinS.deadAt[e.id] = stats.t; if (e.perch) { e.perch.perchOf = null; e.deathFall = true; }
     const other = enemies.find(o => o.kind === 'twin' && o !== e);
@@ -1020,6 +1036,14 @@ function updateFollower(rdt) {
   if (d > 14) { p.set(tx, 0, tz); return; }
   if (d > 0.3) { const sp = Math.min(d * 3, 7.5) * rdt; const o = { x: p.x + dx/d*sp, z: p.z + dz/d*sp }; circleResolve(o, 0.35); p.x = o.x; p.z = o.z; n.root.rotation.y = Math.atan2(dx, dz);
     n.walk = (n.walk || 0) + sp * 3; n.legs[0].rotation.x = Math.sin(n.walk) * 0.5; n.legs[1].rotation.x = -Math.sin(n.walk) * 0.5; }
+  if (G.allyFire && state === 'play') { // Danny shoots whoever is closest and in sight
+    n.fireT = (n.fireT || 0.5) - rdt;
+    if (n.fireT <= 0) { let best = null, bd = 14;
+      for (const e of enemies) { if (!targetable(e)) continue; const dd = Math.hypot(e.x - p.x, e.z - p.z); if (dd < bd && (e.flying || los(p.x, p.z, e.x, e.z, null, true))) { bd = dd; best = e; } }
+      if (best) { const a = Math.atan2(best.x - p.x, best.z - p.z); n.root.rotation.y = a; n.fireT = 0.7 + Math.random() * 0.3;
+        spawnBullet(p.x + Math.sin(a) * 0.6, p.z + Math.cos(a) * 0.6, a + (Math.random() - .5) * 0.08, 40, 12, 'p', { life: 1.2, col: 0x9fd0ff, ally: true }); sfx('p');
+        if (!flags.allyTold) { flags.allyTold = true; subtitle('DANNY: "Got your back, brother!"', 3); } } else n.fireT = 0.3; }
+  }
 }
 // ---------- mid-mission scene (dialogue, then back to play)
 function startScene(sc) {
@@ -1066,7 +1090,7 @@ function attackersNow() { while (attackLog.length && attackLog[0] < stats.t - 1.
 function glint(e, toP) { const sc = e.cfg.scale || 1; spark(e.x + Math.sin(toP) * 0.75 * sc, 1.5 + e.y, e.z + Math.cos(toP) * 0.75 * sc, 0xffffff, 3, 0.8); }
 function enemyFire(e, a, override) {
   const c = override || e.cfg, sc = (e.cfg.scale || 1), mx = e.x + Math.sin(a)*0.7*sc, mz = e.z + Math.cos(a)*0.7*sc, n = c.pellets || 1;
-  const extra = hidden() ? 0.12 : 0; // harder to hit a man tucked against a wall
+  const extra = (hidden() ? 0.12 : 0) + (inDark() ? 0.08 : 0); // harder to hit a man tucked against a wall, or in the dark
   for (let i = 0; i < n; i++) spawnBullet(mx, mz, a + (Math.random()-0.5) * (c.spread + extra) * 2, c.bs * 0.88 * (0.9 + Math.random()*0.2), c.dmg, 'e', { ignore: e.perch, y: 1.45 + (e.y ? 0.6 : 0) });
   spark(mx, 1.45 + e.y, mz, 0xffc060, 3, 2); sfx(n > 1 ? 's' : 'e');
 }
@@ -1136,6 +1160,87 @@ function updateKane(e, dt, dist, toP) {
   }
   return null;
 }
+// ---------- helicopters
+function makeHeli(col) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const bodyM = new THREE.MeshLambertMaterial({ color: col });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; body.add(m); return m; };
+  add(new THREE.BoxGeometry(2.0, 1.6, 4.4), bodyM, 0, 1.2, 0);
+  add(new THREE.BoxGeometry(1.7, 1.0, 1.4), new THREE.MeshLambertMaterial({ color: 0x2a3a4a, emissive: 0x0a1420 }), 0, 1.4, 2.3);
+  add(new THREE.BoxGeometry(0.4, 0.4, 4.2), bodyM, 0, 1.6, -4.0);
+  add(new THREE.BoxGeometry(0.1, 1.0, 0.8), bodyM, 0, 2.0, -6.0);
+  add(new THREE.BoxGeometry(0.15, 0.15, 3.4), lam(0x333333), 0.9, 0.2, 0); add(new THREE.BoxGeometry(0.15, 0.15, 3.4), lam(0x333333), -0.9, 0.2, 0);
+  const rotor = add(new THREE.BoxGeometry(9.5, 0.06, 0.35), lam(0x222222), 0, 2.15, 0);
+  const rotor2 = add(new THREE.BoxGeometry(0.35, 0.06, 9.5), lam(0x222222), 0, 2.15, 0);
+  const hb = new THREE.Group(); root.add(hb); hb.visible = false;
+  return { root, body, rotor, rotor2, legs: [new THREE.Object3D(), new THREE.Object3D()], hb, hbFill: new THREE.Object3D(), coatM: bodyM };
+}
+function shatter(c) {
+  c.off = true; if (c.prop) c.prop.visible = false; sfx('g'); shake = Math.max(shake, 0.15);
+  const cx = (c.x1 + c.x2) / 2, cz = (c.z1 + c.z2) / 2;
+  for (let i = 0; i < 4; i++) spark(cx + (Math.random() - .5) * (c.x2 - c.x1), 1.2, cz + (Math.random() - .5) * (c.z2 - c.z1), 0xbfefff, 7, 5);
+  nav.rebuild();
+}
+// ---------- BLACKOUT: kill the lights, then guards only see what their flashlights touch
+function blackout(c) {
+  if (flags.dark) return; flags.dark = true; c.off = true; c.prop.visible = false; sfx('x'); spark((c.x1 + c.x2) / 2, 1.2, (c.z1 + c.z2) / 2, 0xffe060, 30, 6);
+  toast('LIGHTS OUT'); subtitle('Darkness. Their flashlights sweep the floor. Stay out of the beams, or come up behind them.', 5);
+}
+const inDark = () => flags.dark && G.blackout && inRect(G.blackout.rect);
+function alertEnemy(e) {
+  if (e.active || !e.alive) return; e.active = true; e.cd = Math.max(e.cd, 0.7 + Math.random() * 0.6); e.sus = 1;
+  for (const o of enemies) if (o.stealthy && !o.active && o.alive && Math.hypot(o.x - e.x, o.z - e.z) < 7) { o.active = true; o.cd = Math.max(o.cd, 1 + Math.random()); }
+}
+function stealthSense(e, dist, toP) {
+  let da = toP - e.face; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
+  const range = hidden() ? 5 : 9, see = e.los && P.y < 0.5 && (dist < 2.0 || (dist < range && da < 0.5));
+  e.sus = Math.max(0, (e.sus || 0) + (see ? (dist < 4 ? 0.5 : 0.24) : -0.06));
+  if (e.sus >= 1) { alertEnemy(e); toast('SPOTTED'); }
+}
+function updatePatrol(e, dt) { // wander near the post, sweeping the flashlight
+  const k = e.k; k.wait = (k.wait ?? Math.random() * 2) - dt;
+  if (!k.pt || k.wait <= 0) { k.pt = [e.def[2] + (Math.random() - .5) * 8, e.def[3] + (Math.random() - .5) * 8]; k.wait = 3 + Math.random() * 2; }
+  const dx = k.pt[0] - e.x, dz = k.pt[1] - e.z, d = Math.hypot(dx, dz);
+  if (d > 0.4 && inWalk(k.pt[0], k.pt[1])) { moveActor(e, dx / d * 1.3 * dt, dz / d * 1.3 * dt, e.r); e.speedNow = 1.3; return Math.atan2(dx, dz); }
+  e.speedNow = 0; return e.face + Math.sin(stats.t * 0.9 + e.walk) * 0.02;
+}
+// ---------- GUNSHIP: strafing runs, rocket circles, a minigun
+function decalCircle(x, z, r) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), decalMat); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z); scene.add(m); return m; }
+function updateGunship(e, dt, dist, toP) {
+  const k = e.k, H = G.heli, enr = e.hp < e.maxHp * 0.3;
+  // hover just ahead of Ash (so it stays on screen), weaving side to side, inside the roof's bounds
+  const r = H.bounds || [144, 12, 176, 34], tx = Math.max(r[0], Math.min(r[2], P.x + Math.sin(stats.t * 0.35) * 7)), tz = Math.max(r[1], Math.min(r[3], P.z - 1.5));
+  const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
+  if (d > 0.2) { const sp = Math.min(d, 3.4 * dt); e.x += dx / d * sp; e.z += dz / d * sp; }
+  e.y = H.y + Math.sin(stats.t * 1.6) * 0.25;
+  if (!k.dropped && e.hp < e.maxHp * 0.6) { k.dropped = true; toast('ROPE DROP'); spawnAdds(['pistol', 'uzi', 'shotgun'], e); }
+  if (k.strafe) { const S = k.strafe; S.t -= dt;
+    if (S.t <= 0) { const prog = Math.min(1, -S.t / 0.7);
+      while (S.done < prog * 10) { const f = S.done / 10, ix = S.ax + (S.bx - S.ax) * f, iz = S.az + (S.bz - S.az) * f; S.done++;
+        spark(ix, 0.3, iz, 0xffc060, 6, 4); sfx('e');
+        if (P.y < 0.4 && Math.hypot(P.x - ix, P.z - iz) < 1.3 && !S.hit) { S.hit = true; hurtPlayer(hidden() ? 10 : 24); }
+        for (const o of enemies) if (o.alive && !o.kind && !o.hidden && Math.hypot(o.x - ix, o.z - iz) < 1.2) killEnemy(o); }
+      if (prog >= 1) { scene.remove(S.decal); k.strafe = null; } }
+    return { face: Math.atan2(S.bx - S.ax, S.bz - S.az) };
+  }
+  if (k.rockets) { k.rockets.t -= dt;
+    if (k.rockets.t <= 0) { for (const r of k.rockets.list) { scene.remove(r.decal); spark(r.x, 0.5, r.z, 0xff8030, 26, 8); sfx('x'); shake = 0.5;
+        if (P.y < 0.4 && Math.hypot(P.x - r.x, P.z - r.z) < 2.3) hurtPlayer(28);
+        for (const o of enemies) if (o.alive && !o.kind && !o.hidden && Math.hypot(o.x - r.x, o.z - r.z) < 2.3) killEnemy(o); }
+      k.rockets = null; }
+    return { face: toP };
+  }
+  k.cd = (k.cd ?? 2.5) - dt * (enr ? 1.4 : 1);
+  if (k.cd <= 0) { k.cd = 3.2; const r = Math.random();
+    if (r < 0.4) { const a = toP, ax = P.x - Math.sin(a) * 8, az = P.z - Math.cos(a) * 8, bx = P.x + Math.sin(a) * 8, bz = P.z + Math.cos(a) * 8;
+      k.strafe = { t: 1.0, ax, az, bx, bz, done: 0, hit: false, decal: decalRect(P.x, P.z, 2.4, 16, a) }; toast('STRAFING RUN'); }
+    else if (r < 0.72) { const list = [[0, 0], [2.6, 1.4], [-2.4, 1.8]].map(([ox, oz]) => { const x = P.x + ox, z = P.z + oz; return { x, z, decal: decalCircle(x, z, 2.3) }; });
+      k.rockets = { t: 1.2, list }; toast('ROCKETS'); }
+    else { e.burst = enr ? 12 : 8; e.burstT = 0.2; e.burstCfg = { dmg: 5, spread: .14, bs: 24 }; toast('MINIGUN'); } }
+  if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.08; if (Math.random() < 0.5) glint(e, toP); enemyFire(e, toP, e.burstCfg); } }
+  return { face: toP };
+}
+function startVaneLift() { flags.vaneLift = performance.now(); for (const n of npcs) if (/daughter|vane/i.test(n.name)) n.root.visible = false; sfx('x'); }
 // ---------- perches (snipers on boxcar roofs) and smoke
 function perchOn(e, c) {
   if (e.perch) e.perch.perchOf = null;
@@ -1249,12 +1354,15 @@ function updateEnemy(e, dt) {
   if (e.hidden) return;
   if (!e.alive) {
     if (e.kneel) { m.body.rotation.x = Math.min(0.5, (m.body.rotation.x || 0) + dt); return; }
+    if (e.flying) { if (e.y > 0.6) { e.y -= dt * 4; m.root.position.y = e.y; m.root.rotation.y += dt * 4; if (e.y <= 0.6) { m.root.visible = false; spark(e.x, 1, e.z, 0xff8030, 60, 10); sfx('x'); shake = 1; } } return; }
     if (e.deathT !== undefined && e.deathT < 1) { e.deathT += dt; m.body.rotation.x = -Math.min(Math.PI/2, e.deathT * 6); m.body.position.y = -Math.min(0.15, e.deathT);
       if (e.deathFall) { e.y = Math.max(0, e.y - dt * 9); m.root.position.y = e.y; } }
     return;
   }
   const dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.001, toP = Math.atan2(dx, dz);
-  e.losT -= dt; if (e.losT <= 0) { e.losT = 0.15; e.los = los(e.x, e.z, P.x, P.z, e.perch); if (!e.active && e.los && dist < 11) activateZone(e.zone); }
+  e.losT -= dt; if (e.losT <= 0) { e.losT = 0.15; e.los = e.flying || los(e.x, e.z, P.x, P.z, e.perch);
+    if (!e.active) { if (e.stealthy && flags.dark) stealthSense(e, dist, toP); else if (e.los && dist < 11) activateZone(e.zone); } }
+  if (e.cone) { e.cone.visible = !!flags.dark; e.cone.material.color.setHex(e.active ? 0xff3020 : (e.sus || 0) > 0.3 ? 0xffa040 : 0xfff0b0); }
   let vx = 0, vz = 0, spd = c.spd, faceOverride = null, busy = false;
   if (e.stun > 0) { e.stun -= dt; m.body.rotation.x = -0.35 * Math.min(1, e.stun * 3); if (e.laser) { scene.remove(e.laser); e.laser = null; e.tele = 0; } }
   else if (m.body.rotation.x) m.body.rotation.x = 0;
@@ -1265,6 +1373,7 @@ function updateEnemy(e, dt) {
       busy = true; spd = 0;
     }
     if (e.kind === 'kane') { const r = updateKane(e, dt, dist, toP); if (r) { busy = r.busy; faceOverride = r.face; } }
+    if (e.kind === 'gunship') { const r = updateGunship(e, dt, dist, toP); busy = true; faceOverride = r.face; }
     if (e.kind === 'twin') { const r = updateTwin(e, dt, dist, toP); busy = r.busy; if (r.face != null) faceOverride = r.face; if (r.vx != null) { vx = r.vx; vz = r.vz; busy = true; } spd *= r.spd || 1; }
     if (e.kind === 'brutus') {
       if (!e.phase2 && e.hp < e.maxHp/2) { e.phase2 = true; toast(e.bname + ' IS ENRAGED'); }
@@ -1284,7 +1393,7 @@ function updateEnemy(e, dt) {
       else if (dist < c.keep * 0.6) { vx = -dx/dist; vz = -dz/dist; spd *= 0.8; }
       else { e.strafeT -= dt; if (e.strafeT <= 0) { e.strafeT = 1.5 + Math.random()*1.5; e.strafe *= -1; } vx = -dz/dist * e.strafe; vz = dx/dist * e.strafe; spd *= 0.55; }
     }
-    if (e.kind !== 'kane_scripted' && e.kind !== 'twin') {
+    if (e.kind !== 'kane_scripted' && e.kind !== 'twin' && e.kind !== 'gunship') {
       e.cd -= dt * (e.phase2 ? 1.4 : 1);
       if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = (e.burstCfg ? 0.09 : c.gap); enemyFire(e, toP, e.burstCfg); if (!e.burst) e.burstCfg = null; } }
       else if (e.tele > 0) {
@@ -1306,8 +1415,9 @@ function updateEnemy(e, dt) {
       }
     }
   }
-  if (!e.perch) {
-    for (const o of enemies) if (o !== e && o.alive && !o.hidden && !o.perch) { const ox = e.x-o.x, oz = e.z-o.z, d = Math.hypot(ox, oz), min = e.r + o.r; if (d > 0 && d < min) { vx += ox/d * 0.8; vz += oz/d * 0.8; } }
+  if (!e.active && e.stealthy && flags.dark && !(e.stun > 0)) faceOverride = updatePatrol(e, dt);
+  else if (!e.perch && !e.flying) {
+    for (const o of enemies) if (o !== e && o.alive && !o.hidden && !o.perch && !o.flying) { const ox = e.x-o.x, oz = e.z-o.z, d = Math.hypot(ox, oz), min = e.r + o.r; if (d > 0 && d < min) { vx += ox/d * 0.8; vz += oz/d * 0.8; } }
     const bx = e.x, bz = e.z;
     if (!(e.kind === 'kane' && e.k.escape)) moveActor(e, vx * spd * dt, vz * spd * dt, e.r);
     if (e.charge > 0 && Math.hypot(e.x - bx - vx*spd*dt, e.z - bz - vz*spd*dt) > 0.05) { e.charge = 0; shake = 0.3; }
@@ -1317,6 +1427,7 @@ function updateEnemy(e, dt) {
   const faceA = faceOverride != null ? faceOverride : (e.active && (e.los || e.charge > 0 || e.chargeTele > 0)) ? (e.charge > 0 || e.chargeTele > 0 ? e.chargeA : toP) : (moving > 0.2 ? Math.atan2(vx, vz) : e.face);
   let da = faceA - e.face; da = Math.atan2(Math.sin(da), Math.cos(da)); e.face += da * Math.min(1, dt * (e.kind === 'kane' ? 6 : 10));
   m.root.position.set(e.x, e.y, e.z); m.root.rotation.y = e.face;
+  if (m.rotor) { m.rotor.rotation.y += dt * 30; m.rotor2.rotation.y += dt * 30; m.body.rotation.z = Math.sin(stats.t) * 0.06; }
   e.walk += moving * dt * 2.2; const sw = moving > 0.2 ? Math.sin(e.walk) * 0.5 : 0; m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw;
   e.flash = Math.max(0, e.flash - dt); m.coatM.emissive.setHex(e.flash > 0 ? 0xffffff : 0x000000);
   m.hb.visible = e.hp < e.maxHp && !e.kind; m.hbFill.scale.x = Math.max(0.001, e.hp / e.maxHp); m.hbFill.position.x = -0.4 * (1 - e.hp / e.maxHp);
@@ -1427,7 +1538,7 @@ function step(rdt) {
         let hitE = null;
         for (const e of enemies) if (e.alive && !e.hidden && !(b.hitSet && b.hitSet.has(e)) && Math.hypot(e.x-b.x, e.z-b.z) < e.r + 0.12) { hitE = e; break; }
         if (hitE) {
-          stats.hits++; damageEnemy(hitE, b.dmg, false, b.w, b.vx, b.vz); spark(b.x, 1.4 + hitE.y, b.z, 0xc01020, 3, 3);
+          if (!b.ally) stats.hits++; damageEnemy(hitE, b.dmg, false, b.w, b.vx, b.vz); spark(b.x, 1.4 + hitE.y, b.z, 0xc01020, 3, 3);
           if (b.knock && !hitE.kind && hitE.alive) moveActor(hitE, b.vx / 34 * b.knock, b.vz / 34 * b.knock, hitE.r);
           if (b.pierce > 0) { b.pierce--; (b.hitSet = b.hitSet || new Set()).add(hitE); } else { b.alive = false; break; }
         }
@@ -1440,7 +1551,9 @@ function step(rdt) {
       }
       const c = pointHit(b.x, b.z, b.ignore, b.from === 'p');
       if (c) { b.alive = false; spark(b.x, 1.4, b.z, c.glass ? 0x6fd0ff : 0xffb050, 3, 3);
-        if (c.explosive && b.from === 'p') { c.hp -= b.dmg; if (c.hp <= 0) explode(c); } }
+        if (c.explosive && b.from === 'p') { c.hp -= b.dmg; if (c.hp <= 0) explode(c); }
+        if (c.breakable) { c.hp -= b.dmg; if (c.prop) c.prop.material.opacity = 0.22 + 0.3 * (1 - Math.max(0, c.hp) / 40); if (c.hp <= 0) shatter(c); }
+        if (c.fuse && b.from === 'p') { c.hp -= b.dmg; if (c.hp <= 0) blackout(c); } }
     }
     if (!b.alive) b.mesh.visible = false; else b.mesh.position.set(b.x, b.mesh.position.y, b.z);
   }
@@ -1485,12 +1598,14 @@ function render(rdt) {
   }
   ash.body.position.y = -0.95 - crouch + (!J && mvSpeed > 0.1 ? Math.abs(Math.sin(P.walk)) * 0.04 : 0);
   $('coverTag').classList.toggle('on', !!hidden());
-  meleeUiT -= rdt; if (meleeUiT <= 0) { meleeUiT = 0.1; $('bMelee').classList.toggle('show', state === 'play' && !!meleeTarget()); }
+  meleeUiT -= rdt; if (meleeUiT <= 0) { meleeUiT = 0.1; const mt = state === 'play' && meleeTarget(); $('bMelee').classList.toggle('show', !!mt); $('bMelee').textContent = mt && mt.stealthy && !mt.active && flags.dark ? 'SILENT' : 'MELEE'; }
   blob.position.set(P.x, 0.03, P.z); blob.scale.setScalar(1 - Math.min(0.5, P.y * 0.5)); blob.material.opacity = 0.42 - P.y * 0.18;
   ash.root.visible = !(P.inv > 0 && !J && Math.floor(stats.t * 20) % 2 && state === 'play' && P.inv < 0.9);
   const portrait = innerHeight > innerWidth, H = portrait ? 21 : 15.5, back = portrait ? 9 : 9.5;
   const lead = portrait ? 1.2 : 2.2, tx = P.x + Math.sin(P.aimA) * lead, tz = P.z + Math.cos(P.aimA) * lead * 0.6 + (portrait && isTouch ? 4 : 0); // upright phones: keep Ash above the thumb controls
-  camPos.lerp(new THREE.Vector3(tx, H, tz + back), Math.min(1, rdt * 6));
+  let cx = tx, cz = tz, ch = H;
+  if (flags.vaneLift && vaneHeli) { const hp = vaneHeli.root.position; cx = hp.x; cz = hp.z - hp.y * 0.95; ch = H + 5; } // finale: follow Vane's helicopter as it climbs
+  camPos.lerp(new THREE.Vector3(cx, ch, cz + back), Math.min(1, rdt * (flags.vaneLift ? 3 : 6)));
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += (Math.random()-.5) * shake; camera.position.z += (Math.random()-.5) * shake; shake = Math.max(0, shake - rdt * 2); }
   camLook.set(camPos.x, 0.8, camPos.z - back); camera.lookAt(camLook);
@@ -1499,6 +1614,14 @@ function render(rdt) {
     if (k === 'neon') l.intensity = l.userData.base * (0.9 + Math.sin(stats.t * 9) * 0.06);
     if (k === 'police') l.color.setHex(Math.sin(stats.t * 6) > 0 ? 0x3050ff : 0xff2030); }
   for (const m of fireMeshes) m.material.opacity = 0.32 + Math.random() * 0.2;
+  { const dark = inDark(); // blackout: office lights die, red emergency strobes, the world goes near-black
+    hemi.intensity += ((dark ? 0.05 : 0.34) - hemi.intensity) * Math.min(1, rdt * 4 + (rdt ? 0 : 1)); moon.intensity += ((dark ? 0.04 : 0.36) - moon.intensity) * Math.min(1, rdt * 4 + (rdt ? 0 : 1));
+    ashGlow.position.set(P.x, 1.6, P.z); ashGlow.intensity = dark ? 0.9 : 0;
+    for (const l of neonLights) { const k = l.userData.kind;
+      if (k === 'office') l.intensity = flags.dark ? 0 : l.userData.base;
+      if (k === 'emergency') l.intensity = flags.dark ? l.userData.base * (0.35 + 0.65 * Math.max(0, Math.sin(stats.t * 3))) : 0; } }
+  if (vaneHeli) { vaneHeli.rotor.rotation.y += rdt * (flags.vaneLift ? 30 : 6); vaneHeli.rotor2.rotation.y += rdt * (flags.vaneLift ? 30 : 6);
+    if (flags.vaneLift) { const t = (performance.now() - flags.vaneLift) / 1000; vaneHeli.root.position.y = 0.1 + Math.min(t, 6) * 0.9; vaneHeli.root.position.z = G.vaneChopper.z - Math.max(0, t - 2.5) * 1.2; vaneHeli.root.rotation.z = Math.min(0.25, t * 0.05); } }
   moon.position.set(P.x - 8, 20, P.z + 10); moon.target.position.set(P.x, 0, P.z);
   $('hpFill').style.transform = `scaleX(${P.hp / 100})`; $('focusFill').style.transform = `scaleX(${P.focus / 100})`;
   $('focusBar').classList.toggle('full', P.focus >= 100); $('bDead').classList.toggle('ready', P.focus >= 100); $('bBT').classList.toggle('on', bt);
@@ -1516,7 +1639,7 @@ function render(rdt) {
 function frame(now) {
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
   if (state === 'play') step(rdt);
-  render(state === 'play' ? rdt : 0);
+  render(state === 'play' ? rdt : (flags.vaneLift ? rdt : 0));
   requestAnimationFrame(frame);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerHeight > innerWidth ? 55 : 45; camera.updateProjectionMatrix(); parkSticks(); }
@@ -1532,7 +1655,7 @@ function start(n, full = true) {
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause'); } else if (!on && state === 'paused') { state = 'play'; show(null); last = performance.now(); } }
 function die() {
   state = 'dead';
-  const tips = ['Push into a wall to take cover. Shots barely hurt until you pop out to fire.', 'Up close, MELEE: punch, punch, kick. The kick knocks them flat.', 'JUMP dives the way you are moving. Bullets can\'t touch you in the air, and you keep shooting.', 'Bullet Time slows everything but you. Use it when you open a door.',
+  const tips = ['In a blackout, stay out of the flashlight beams and come up behind guards for a silent TAKEDOWN.', 'The gunship marks its strafing runs and rockets on the ground. Jump out of the red.', 'Push into a wall to take cover. Shots barely hurt until you pop out to fire.', 'Up close, MELEE: punch, punch, kick. The kick knocks them flat.', 'JUMP dives the way you are moving. Bullets can\'t touch you in the air, and you keep shooting.', 'Bullet Time slows everything but you. Use it when you open a door.',
                 'Dead-Eye kills up to six targets in sight. Save it for a crowded room.', 'Armoured thugs shrug off pistols. Swap to the shotgun or rifle.',
                 'Kane\'s front plates stop bullets. Get behind him and hit the glowing canister.', 'A red strip on the floor means a charge. Step sideways.'];
   $('deadTip').textContent = tips[stats.deaths % tips.length]; setTimeout(() => show('dead'), 600);
@@ -1553,6 +1676,7 @@ function setLine() {
     if (d) beam(f2[0], 7, f2[1], d.root.position.x, 1.35, d.root.position.z);
     sfx('h');
   }
+  if (endKind === 'cliffhanger' && !flags.scene && dlg === G.finale.liftAt && !flags.vaneLift) startVaneLift();
   if (endKind === 'cliffhanger' && !flags.scene && dlg === G.finale.shotAt) { // the shot: white flash, everyone hits the deck
     sfx('x'); sfx('s'); const f = $('fade'); f.className = 'flash on'; setTimeout(() => { f.className = ''; }, 120);
     finaleMeshes.forEach(m => scene.remove(m)); finaleMeshes = [];

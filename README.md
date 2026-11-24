@@ -9,6 +9,7 @@ A 3D top-down noir shooter.
 - **Mission 3 layout:** [`levels/mission-03/`](levels/mission-03/MISSION_03.md) has the greybox blockout and walkthrough, plus the mobile control scheme.
 - **Mission 4 layout:** [`levels/mission-04/`](levels/mission-04/MISSION_04.md) covers the burning tenement, Danny's twist and the rooftop ambush.
 - **Mission 5 layout:** [`levels/mission-05/`](levels/mission-05/MISSION_05.md) covers the railyard, the moving freight train and the Hollow Twins.
+- **Mission 6 layout:** [`levels/mission-06/`](levels/mission-06/MISSION_06.md) covers Vane Tower: blackout stealth, Danny's rescue, the gunship, and **to be continued…**
 
 ## Play it
-[`game/play.html`](game/README.md) is a mission-select screen with **Missions 1–5 playable** on phone (touch twin-stick) and desktop (keyboard and mouse). It has the full 4-weapon arsenal with enemy drops, Bullet Time, Dead-Eye, and the Kane, Brutus, Silas and Hollow Twins boss fights.
+[`game/play.html`](game/README.md) is a mission-select screen with **Missions 1–6 playable** on phone (touch twin-stick) and desktop (keyboard and mouse). It has the full 4-weapon arsenal with enemy drops, Bullet Time, Dead-Eye, and the Kane, Brutus, Silas, Hollow Twins, Marlowe and gunship boss fights, plus blackout stealth in Mission 6.

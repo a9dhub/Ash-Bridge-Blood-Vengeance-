@@ -129,5 +129,5 @@ window.MISSIONS[5].game = {
       ['ASH', '"Then I\'ll need more bullets."'],
     ],
   },
-  next: 'Mission 6, Glass & Concrete. Coming soon.',
+  next: 'Glass & Concrete: Vane Tower, and Vane has taken Danny.',
 };

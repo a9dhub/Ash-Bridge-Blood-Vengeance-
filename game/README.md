@@ -1,6 +1,6 @@
 # Ash Bridge: playable prototype
 
-`play.html` is the whole game: a mission-select screen and Missions 1–5. It runs on phones (touch twin-stick) and desktop (keyboard and mouse).
+`play.html` is the whole game: a mission-select screen and Missions 1–6. It runs on phones (touch twin-stick) and desktop (keyboard and mouse).
 Open it in a browser. It loads three.js r149 from jsDelivr, so it needs internet access.
 
 ```
@@ -11,7 +11,8 @@ game/
     ├── mission02.js     Iron Rain                 (gate → chop-shop → stacks → Kane at Pier 9)
     ├── mission03.js     Neon & Velvet             (alley → kitchen → casino → Brutus)
     ├── mission04.js     Sins of the Brother       (burning tenement → Silas → rooftop ambush)
-    └── mission05.js     The Midnight Freight      (railyard → Car 9 → moving train → the Hollow Twins)
+    ├── mission05.js     The Midnight Freight      (railyard → Car 9 → moving train → the Hollow Twins)
+    └── mission06.js     Glass & Concrete          (Vane Tower → blackout → Danny → gunship → to be continued)
 ```
 Each mission file holds **both** the level layout (read by the greybox viewers in `levels/`) and the gameplay settings (`zones`, `game`).
 Edit a layout once and the blockout viewer and the game both change.
@@ -64,6 +65,10 @@ Edit a layout once and the blockout viewer and the game both change.
 - Enemy cooldowns are 25% longer, and their bullets are 12% slower, so jumps and cover read clearly.
 - Health starts coming back 3 s after your last hit, at 9 HP/s.
 
+**Blackout stealth (Mission 6):** shoot the fuse box to kill the lights. Guards patrol with visible flashlight beams and only see you inside them. A suspicion meter fills (the beam turns orange, then red) before they open fire. Get close to an unalerted guard for a one-hit **SILENT** takedown. Gunfire alerts everyone within 13 m.
+
+**Breakable glass:** `walls` entries with `glass` and `breakable` set shatter after 40 damage.
+
 **Facing:** on desktop Ash faces the way he walks. Holding fire turns his torso to the mouse, and his legs keep stepping toward the walking direction (walking backwards if you move away from where you aim).
 
 **Movement feel:** Ash accelerates and brakes smoothly, slides along walls, and leans into his run. The sticks have a dead zone and an eased response curve, so small thumb movements give fine control.
@@ -88,6 +93,8 @@ Edit a layout once and the blockout viewer and the game both change.
 | **Kane, "The Ferryman"** | 2 | Front plates block 70% of damage; the glowing back canister takes 160%. **P1:** Toll Sweep (fan telegraph, then a 2 s sweep), Hook Throw (pulls you in), whistles for backup. **P2:** crane container drops on 5 zones that change the cover, plus charges. **P3:** runs for the boat with a 45 s timer and bodyguards while the fuel drums explode. Downed → Spare / Finish. Escaped → the mission still completes, with a lower rank. |
 | **Brutus** | 3 | Armoured twin-barrel shotgun, charge telegraph, enraged below 50%. |
 | **The Hollow Twins** | 5 | Rook (sniper on boxcar roofs, green laser) and Wren (knife fans, dashes behind you) share one bar. They smoke-swap roles every 30 s, circle you and alternate fire below 50%, and the survivor enrages. A Dead-Eye that marks both = Twin Kill. |
+| **Marlowe** | 6 | Brutus-style interrogator. His death frees Danny, who then fights beside Ash. |
+| **Gunship** | 6 | Hovers ahead of you: telegraphed strafing runs (red strip), rocket circles, minigun bursts, a rope drop at 60%. Its death triggers the "To be continued…" finale. |
 | **Silas** | 4 | Same kit as Brutus (1,300 HP). His death triggers Danny's scene instead of ending the mission. |
 
 ## Adding a mission
