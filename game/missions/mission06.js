@@ -184,12 +184,12 @@ window.MISSIONS[6].game = {
       ['ASH', '"Then we go up. Together."'],
     ],
   },
-  allyFire: true,
+  allyFire: true, switchable: true,
   heli: { bounds: [144, 12, 176, 34], y: 4.4 },
   vaneChopper: { x: 160, z: 4 },
   end: { kind: 'gunship' },
   finale: {
-    tbc: true, liftAt: 2,
+    liftAt: 2,
     lines: [
       ['', 'The gunship spins down into the street. A fireball climbs the glass.'],
       ['DANNY', '"Ash! The other pad!"'],
@@ -201,5 +201,5 @@ window.MISSIONS[6].game = {
       ['ASH', '"Then we finish this. All of it."'],
     ],
   },
-  next: 'Mission 7, The Final Ledger. Coming soon.',
+  next: 'The Final Ledger: Vane\'s estate on the cliffs. You and Danny, together.',
 };

@@ -1,6 +1,6 @@
 # Mission 6: Glass & Concrete
 
-**Act III: Reckoning** · Length about 10–14 min · Vane Tower: plaza, lobby, floor 30, floor 41, roof · **Ends on "To be continued…"**
+**Act III: Reckoning** · Length about 10–14 min · Vane Tower: plaza, lobby, floor 30, floor 41, roof · Ends with Vane's escape, which leads into Mission 7
 
 ![Plan view: plaza and lobby, floor 30, floor 41 and roof, left to right](mission06_plan.png)
 ![Noir lighting pass](mission06_noir.png)
@@ -23,7 +23,9 @@ On the roof they bring down Vane's **gunship**. But behind the fence, **Vane's p
 > **DAUGHTER:** *"DAAAD!"* … **VANE (loudspeaker):** *"Bring me my ledger, Mr. Bridge. You know where to find me. Everyone does."*
 > **DANNY:** *"We'll get her back. Together this time. I swear it."*
 
-**Brother saved. Daughter lost. To be continued…**
+**Brother saved. Daughter taken.** The result screen's **Next mission** button goes straight into Mission 7.
+
+**Switch brothers:** from the moment Danny is freed, press **TAB** (or C), or tap **⇄ DANNY** at the top right, to play as Danny. Ash then fights beside you. Each brother keeps his own health, and Danny moves faster.
 
 ---
 
@@ -44,7 +46,7 @@ On the roof they bring down Vane's **gunship**. But behind the fence, **Vane's p
 | **3. Floor 30, security** | open-plan office, server room | 8 guards. **Shoot the fuse box** (right by the elevator doors) to start the blackout, then sneak, take guards down silently, or fight in the dark. The way out is the **server-room elevator**: break the glass or use the door. |
 | **4. Floor 41** | hall, lounge, observation, interrogation | Danny screams behind the one-way mirror. **Marlowe, Vane's interrogator** (1,100 HP, charge and shotgun). Then the rescue scene: Ash gives Danny a pistol. The **roof stairs** (observation room) unlock now that Danny is with you. |
 | **5. Roof** | helipad, Vane's fenced pad | Three roof guards plus the **gunship**. Danny fights beside you. Vane and your daughter are visible on the far pad behind the fence. |
-| **Finale** | gunship down | The gunship crashes, the camera rises with **Vane's helicopter** as it lifts off, the dialogue plays, then **To be continued…** |
+| **Finale** | gunship down | The gunship crashes, the camera rises with **Vane's helicopter** as it lifts off, the dialogue plays, then on to Mission 7. |
 
 ## Encounter summary
 | Zone | Enemies |

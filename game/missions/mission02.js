@@ -180,9 +180,9 @@ window.MISSIONS[2].game = {
     ['ASH', '"Where is she?"'],
     ['KANE', '"Already sold up the line. The Velvet Room keeps the ledger. Ask your brother. He knows the books better than anyone."'],
   ],
-  choice: { prompt: 'Kane is on his knees.', options: [
-    { label: 'Spare him', line: ['ASH', '"You\'ll talk again when I need you."'] },
-    { label: 'Finish it', line: ['ASH', '"That was for my wife."'] },
+  choice: { prompt: 'Kane is on his knees.', statLabel: 'Kane', options: [
+    { label: 'Spare him', stat: 'Spared', line: ['ASH', '"You\'ll talk again when I need you."'] },
+    { label: 'Finish it', stat: 'Finished', line: ['ASH', '"That was for my wife."'] },
   ] },
   escaped: [
     ['ASH', '"He\'s running for the water..."'],

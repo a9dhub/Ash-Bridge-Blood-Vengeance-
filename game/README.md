@@ -1,6 +1,6 @@
 # Ash Bridge: playable prototype
 
-`play.html` is the whole game: a mission-select screen and Missions 1–6. It runs on phones (touch twin-stick) and desktop (keyboard and mouse).
+`play.html` is the whole game: a mission-select screen and all 7 missions. It runs on phones (touch twin-stick) and desktop (keyboard and mouse).
 Open it in a browser. It loads three.js r149 from jsDelivr, so it needs internet access.
 
 ```
@@ -12,7 +12,8 @@ game/
     ├── mission03.js     Neon & Velvet             (alley → kitchen → casino → Brutus)
     ├── mission04.js     Sins of the Brother       (burning tenement → Silas → rooftop ambush)
     ├── mission05.js     The Midnight Freight      (railyard → Car 9 → moving train → the Hollow Twins)
-    └── mission06.js     Glass & Concrete          (Vane Tower → blackout → Danny → gunship → to be continued)
+    ├── mission06.js     Glass & Concrete          (Vane Tower → blackout → Danny → gunship → Vane escapes)
+    └── mission07.js     The Final Ledger          (estate → money tables → Danny's vault → hostage → duel → The End)
 ```
 Each mission file holds **both** the level layout (read by the greybox viewers in `levels/`) and the gameplay settings (`zones`, `game`).
 Edit a layout once and the blockout viewer and the game both change.
@@ -24,6 +25,8 @@ Edit a layout once and the blockout viewer and the game both change.
 | Aim | Right thumb (floating stick, rests in the bottom-right corner; aim assist snaps to targets) | Mouse |
 | Fire | Depends on the shooting mode, see below | Click (or auto-fire) |
 | **Jump** | JUMP | Space |
+| **Switch brothers** (Mission 6 after the rescue, and Mission 7) | ⇄ button, top right | TAB or C |
+| **Map** | Top-right minimap. Tap it for the whole level | Click the minimap |
 | **Melee** (enemy within 2.2 m) | MELEE (pops up when someone is in reach) | F / right-click |
 | **Take cover** | Push into a wall | Push into a wall |
 | Switch weapon | SWAP, or tap a weapon chip | 1–4, Q, mouse wheel |
@@ -68,6 +71,12 @@ Edit a layout once and the blockout viewer and the game both change.
 **Blackout stealth (Mission 6):** shoot the fuse box to kill the lights. Guards patrol with visible flashlight beams and only see you inside them. A suspicion meter fills (the beam turns orange, then red) before they open fire. Get close to an unalerted guard for a one-hit **SILENT** takedown. Gunfire alerts everyone within 13 m.
 
 **Breakable glass:** `walls` entries with `glass` and `breakable` set shatter after 40 damage.
+
+**Minimap:** north-up, with red enemies, a magenta boss, grey for unalerted guards in a blackout, a blue dot for your brother, and Ash as a white arrow. A **gold diamond** marks where to go next (the next waypoint, the next stairs or elevator, the vault, or the boss). When it's off the map, a gold arrow on the edge points the way.
+
+**Brother switching:** the player and the AI brother trade bodies, positions and health. Danny is faster (7.2 vs 6.4 m/s). Only Danny can crack Vane's vault (`game.vault`).
+
+**Final boss systems (Mission 7):** `game.waves` (money tables fund waves of guards), `game.hostage` (trust meter: shots near the daughter cost 25%), and the quick-draw **standoff** (time stops; fire when the ring hits the gold band).
 
 **Facing:** on desktop Ash faces the way he walks. Holding fire turns his torso to the mouse, and his legs keep stepping toward the walking direction (walking backwards if you move away from where you aim).
 
