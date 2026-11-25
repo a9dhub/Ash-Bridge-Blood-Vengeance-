@@ -17,6 +17,8 @@
 
 | `boss-twin.glb` (+ `.json`) | The Hollow Twins, Rook and Wren (Mission 5) | Meshy AI "Midnight Sentinel" + Mixamo, empty hands | 14.3k vertices. Clips: Walking, Running, Walk_Forward_While_Shooting (also frozen as the standing pose), Fall_Dead_from_Abdominal_Injury. One model for both twins; a neck scarf in each twin's colour (Rook green, Wren white) tells them apart. Uzi on the right hand. 10.9 MB → 1.9 MB. |
 
+| `boss-brutus.glb` (+ `.json`) | Brutus (M3), and for now Silas (M4) and Marlowe (M6) | Meshy AI "The Executive" + Mixamo, empty hands | Arrived at **176k vertices / 21 MB**; welded + `gltf-transform simplify --ratio 0.11` → 26k vertices, 3.6 MB. Clips: Idle_02, Idle_4, Walking, Running, Shot_and_Fall_Backward. Shotgun on the right hand. |
+
 All looping clips have their sideways root motion removed (`inPlace`), so animations can't slide a character away from where the game puts him.
 
 **Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.

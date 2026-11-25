@@ -2416,10 +2416,13 @@ const ENEMY_MODELS = { pistol: { file: 'thug-pistol', scale: 1.14,
   // Marcus "The Ferryman" Kane, the first boss (Mission 1 at the car, Mission 2 at Pier 9)
   kane: { file: 'boss-kane', scale: 1.32, weapon: 'drum', procAim: true, revBack: true,
     clips: { idle: ['Idle_03'], hold: ['Idle_03'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: ['Shot_and_Fall_Backward'] } },
+  // the heavy bodyguard bosses: Brutus (M3), Silas (M4), Marlowe (M6). Twin-barrel shotgun, arms raised in code.
+  brutus: { file: 'boss-brutus', scale: 1.36, weapon: 'shotgun', procAim: true, revBack: true,
+    clips: { idle: ['Idle_02', 'Idle_4'], hold: ['Idle_4', 'Idle_02'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: ['Shot_and_Fall_Backward'] } },
   // the Hollow Twins (Rook and Wren share one model; a scarf in each twin's colour tells them apart)
   twin: { file: 'boss-twin', scale: 1.08, weapon: 'uzi', revBack: true, freezeIdle: true, scarf: true,
     clips: { idle: ['Walk_Forward_While_Shooting'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walk_Forward_While_Shooting'], aimBack: ['Walk_Forward_While_Shooting'], die: ['Fall_Dead_from_Abdominal_Injury'] } } };
-const modelKeyFor = e => e.kind === 'kane' || e.kind === 'kane_scripted' ? 'kane' : e.kind === 'twin' ? 'twin' : e.kind ? null : e.type;
+const modelKeyFor = e => e.kind === 'kane' || e.kind === 'kane_scripted' ? 'kane' : e.kind === 'twin' ? 'twin' : e.kind === 'brutus' ? 'brutus' : e.kind ? null : e.type;
 // hand-held weapons for empty-handed models (local to the right-hand bone: +Y runs along the fingers)
 function handWeapon(kind) {
   const g = new THREE.Group(), dk = new THREE.MeshLambertMaterial({ color: 0x141416 }), mt = new THREE.MeshPhongMaterial({ color: 0x2a2b30, shininess: 50, specular: 0x555555 });
