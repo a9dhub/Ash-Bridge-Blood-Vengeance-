@@ -2419,15 +2419,21 @@ const ENEMY_MODELS = { pistol: { file: 'thug-pistol', scale: 1.14,
   // the heavy bodyguard bosses: Brutus (M3), Silas (M4), Marlowe (M6). Twin-barrel shotgun, arms raised in code.
   brutus: { file: 'boss-brutus', scale: 1.36, weapon: 'shotgun', procAim: true, revBack: true,
     clips: { idle: ['Idle_02', 'Idle_4'], hold: ['Idle_4', 'Idle_02'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: ['Shot_and_Fall_Backward'] } },
+  // Augustin Vane, the Ledger King (M7): gold revolvers "Debit & Credit", one in each hand
+  vane: { file: 'boss-vane', scale: 1.08, weapon: 'revolver', dual: true, procAim: true, revBack: true, freezeIdle: true,
+    clips: { idle: ['Walking'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: ['Dead'] } },
   // the Hollow Twins (Rook and Wren share one model; a scarf in each twin's colour tells them apart)
   twin: { file: 'boss-twin', scale: 1.08, weapon: 'uzi', revBack: true, freezeIdle: true, scarf: true,
     clips: { idle: ['Walk_Forward_While_Shooting'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walk_Forward_While_Shooting'], aimBack: ['Walk_Forward_While_Shooting'], die: ['Fall_Dead_from_Abdominal_Injury'] } } };
-const modelKeyFor = e => e.kind === 'kane' || e.kind === 'kane_scripted' ? 'kane' : e.kind === 'twin' ? 'twin' : e.kind === 'brutus' ? 'brutus' : e.kind ? null : e.type;
+const modelKeyFor = e => e.kind === 'kane' || e.kind === 'kane_scripted' ? 'kane' : e.kind === 'twin' ? 'twin' : e.kind === 'brutus' ? 'brutus' : e.kind === 'vane' ? 'vane' : e.kind ? null : e.type;
 // hand-held weapons for empty-handed models (local to the right-hand bone: +Y runs along the fingers)
 function handWeapon(kind) {
   const g = new THREE.Group(), dk = new THREE.MeshLambertMaterial({ color: 0x141416 }), mt = new THREE.MeshPhongMaterial({ color: 0x2a2b30, shininess: 50, specular: 0x555555 });
   const add = (w, h, d, m, x, y, z) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.castShadow = true; g.add(k); };
   g.scale.setScalar(1.45);
+  if (kind === 'revolver') { g.scale.setScalar(1.05); const gold = new THREE.MeshPhongMaterial({ color: 0xc89a30, shininess: 80, specular: 0xffe0a0 }), ivory = new THREE.MeshLambertMaterial({ color: 0x8a6a48 });
+    add(0.03, 0.2, 0.035, gold, 0, 0.17, 0.07); add(0.045, 0.06, 0.05, gold, 0, 0.07, 0.07); add(0.035, 0.1, 0.045, ivory, 0, -0.01, 0.04);
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 10), gold); cyl.position.set(0, 0.08, 0.07); cyl.castShadow = true; g.add(cyl); }
   if (kind === 'rifle') { g.scale.setScalar(0.95);
     add(0.04, 0.7, 0.05, mt, 0, 0.36, 0.07); add(0.05, 0.22, 0.09, dk, 0, 0.04, 0.07); add(0.035, 0.12, 0.05, dk, 0, 0.1, 0.0); add(0.045, 0.26, 0.07, dk, 0, -0.2, 0.06); add(0.03, 0.14, 0.03, dk, 0, 0.12, 0.12); }
   if (kind === 'drum') { g.scale.setScalar(1.15);
@@ -2491,7 +2497,8 @@ function attachEnemyGLB(e) {
     root.updateMatrixWorld(true); const bone = n => { let f = null; root.traverse(o => { if (!f && o.isBone && o.name.endsWith(n)) f = o; }); return f; };
     const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), mP = o => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
     const mQ = o => { const q = new THREE.Quaternion(); new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld).decompose(new THREE.Vector3(), q, new THREE.Vector3()); return q; };
-    if (M.cfg.weapon) { const h = bone('RightHand'); if (h) { gun = handWeapon(M.cfg.weapon); h.add(gun); } }
+    if (M.cfg.weapon) { const h = bone('RightHand'); if (h) { gun = handWeapon(M.cfg.weapon); h.add(gun); }
+      if (M.cfg.dual) { const lh = bone('LeftHand'); if (lh) { const g2 = handWeapon(M.cfg.weapon); lh.add(g2); gun = new THREE.Group(); gun.add = gun.add; gun.parts = [h && h.children[h.children.length - 1], g2]; Object.defineProperty(gun, 'visible', { set(v) { gun.parts.forEach(p => p && (p.visible = v)); } }); } } }
     if (M.cfg.procAim) arms = ['Right', 'Left'].map(sd => { const a = bone(sd + 'Arm'), f = bone(sd + 'ForeArm'), h = bone(sd + 'Hand'); if (!a || !f) return null;
       return { a, f, h, side: mP(a).x > 0 ? 1 : -1, right: sd === 'Right', bindQ: mQ(a), bindDir: mP(f).sub(mP(a)).normalize(), fBind: f.quaternion.clone(), hBind: h ? h.quaternion.clone() : null }; }).filter(Boolean);
   }

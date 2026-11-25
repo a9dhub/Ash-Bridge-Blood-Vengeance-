@@ -19,6 +19,8 @@
 
 | `boss-brutus.glb` (+ `.json`) | Brutus (M3), and for now Silas (M4) and Marlowe (M6) | Meshy AI "The Executive" + Mixamo, empty hands | Arrived at **176k vertices / 21 MB**; welded + `gltf-transform simplify --ratio 0.11` → 26k vertices, 3.6 MB. Clips: Idle_02, Idle_4, Walking, Running, Shot_and_Fall_Backward. Shotgun on the right hand. |
 
+| `boss-vane.glb` (+ `.json`) | Augustin Vane, the Ledger King (M7) | Meshy AI "The Executive Stance" + Mixamo, empty hands | 189k vertices → simplified to 32k, 22.5 MB → 3.8 MB. Clips: Walking (also frozen as his standing pose), Running, Dead. Gold revolvers "Debit & Credit" in **both** hands (`dual`). |
+
 All looping clips have their sideways root motion removed (`inPlace`), so animations can't slide a character away from where the game puts him.
 
 **Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.
