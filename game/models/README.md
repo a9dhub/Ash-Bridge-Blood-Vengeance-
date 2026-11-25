@@ -21,6 +21,8 @@
 
 | `boss-vane.glb` (+ `.json`) | Augustin Vane, the Ledger King (M7) | Meshy AI "The Executive Stance" + Mixamo, empty hands | 189k vertices → simplified to 32k, 22.5 MB → 3.8 MB. Clips: Walking (also frozen as his standing pose), Running, Dead. Gold revolvers "Debit & Credit" in **both** hands (`dual`). |
 
+| `danny.glb` (+ `.json`) | Danny Bridge (M4 companion; playable in M6–M7) | Meshy AI "AOD Sentinel" + Mixamo, empty hands | 14.8k vertices. Clips: Walking, Running, Shot_and_Blown_Back (played when you die as Danny). Uses the same brother code as Ash (`setupBrotherGLB`): speed-blended walk/run, legs follow movement, procedural aim. Pistol on the right hand, shown once Ash gives it to him. 11.8 MB → 1.6 MB. |
+
 All looping clips have their sideways root motion removed (`inPlace`), so animations can't slide a character away from where the game puts him.
 
 **Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.

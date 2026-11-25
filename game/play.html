@@ -996,7 +996,7 @@ function setupLevel(full) {
   if (full) Object.assign(flags, G.startFlags || {});
   for (const [name, x, z, col] of (D.story || [])) {
     let n;
-    if (/danny/i.test(name) && G.switchable) { const m = dannyModel; m.root.visible = true; m.pivot.quaternion.identity(); m.hips.rotation.y = 0; m.body.position.y = -0.95;
+    if (/danny/i.test(name)) { const m = dannyModel; m.root.visible = true; m.pivot.quaternion.identity(); m.hips.rotation.y = 0; m.body.position.y = -0.95;
       for (const k in m.sets) m.sets[k].g.visible = k === 'pistols' && !!flags.danny;
       n = { root: m.root, body: m.body, legs: m.legs, model: m, hp: 100 }; n.root.position.set(x, 0, z); n.name = name; scene.add(n.root); n.buddy = true; npcs.push(n); continue; }
     n = makeThug('npc', col); n.root.position.set(x, 0, z); n.name = name; scene.add(n.root); if (/danny/i.test(name)) n.buddy = true;
@@ -2431,6 +2431,7 @@ function handWeapon(kind) {
   const g = new THREE.Group(), dk = new THREE.MeshLambertMaterial({ color: 0x141416 }), mt = new THREE.MeshPhongMaterial({ color: 0x2a2b30, shininess: 50, specular: 0x555555 });
   const add = (w, h, d, m, x, y, z) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.castShadow = true; g.add(k); };
   g.scale.setScalar(1.45);
+  if (kind === 'pistol') { g.scale.setScalar(1.0); add(0.03, 0.2, 0.04, mt, 0, 0.15, 0.07); add(0.032, 0.1, 0.05, dk, 0, 0.0, 0.04); }
   if (kind === 'revolver') { g.scale.setScalar(1.05); const gold = new THREE.MeshPhongMaterial({ color: 0xc89a30, shininess: 80, specular: 0xffe0a0 }), ivory = new THREE.MeshLambertMaterial({ color: 0x8a6a48 });
     add(0.03, 0.2, 0.035, gold, 0, 0.17, 0.07); add(0.045, 0.06, 0.05, gold, 0, 0.07, 0.07); add(0.035, 0.1, 0.045, ivory, 0, -0.01, 0.04);
     const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 10), gold); cyl.position.set(0, 0.08, 0.07); cyl.castShadow = true; g.add(cyl); }
@@ -2548,13 +2549,15 @@ function loadAshModel() {
     L.parse(buf.buffer, '', ok, fail);
   }).catch(() => L.load('models/ash.glb', ok, undefined, fail));
 }
-function setupAshGLB(g) {
-  const root = g.scene, SC = 1.22; root.scale.setScalar(SC);
+function setupAshGLB(g) { setupBrotherGLB(ashModel, g, { scale: 1.22, bakedGuns: ['Bone_021', 'Bone_026'] }); ashGLB = ashModel.glb; }
+function setupBrotherGLB(MODEL, g, opt) {
+  const root = g.scene, SC = opt.scale; root.scale.setScalar(SC);
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
     if (o.material) { o.material.envMapIntensity = 0.6; o.material.roughness = Math.max(0.45, o.material.roughness ?? 0.6); } } });
   const bone = n => { let f = null; root.traverse(o => { if (!f && o.isBone && (o.name === n || o.name === 'mixamorig' + n || o.name.endsWith(n))) f = o; }); return f; };
   const B = {}; for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']) B[n] = bone(n);
-  const guns = ['Bone_021', 'Bone_026'].map(bone).filter(Boolean);                     // the pistols baked into the model's hands
+  const guns = (opt.bakedGuns || []).map(bone).filter(Boolean);                       // pistols baked into the model's hands (Ash)
+  let heldPistol = null; if (opt.pistol && B.RightHand) { heldPistol = handWeapon('pistol'); B.RightHand.add(heldPistol); }   // Danny: the pistol Ash gives him
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), modelQ = o => { const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); const q = new THREE.Quaternion(); m.decompose(_v2, q, _v); return q; };
   const modelP = o => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
@@ -2563,21 +2566,26 @@ function setupAshGLB(g) {
   const mixer = new THREE.AnimationMixer(root), clip = n => g.animations.find(c => c.name === n);
   const walk = inPlace((clip('Walking') || g.animations[0]).clone()), run = inPlace((clip('Running') || g.animations[0]).clone());
   const aWalk = mixer.clipAction(walk), aRun = mixer.clipAction(run), aIdle = mixer.clipAction(walk.clone());
+  const dieClip = opt.die && clip(opt.die), aDie = dieClip ? mixer.clipAction(dieClip) : null; if (aDie) { aDie.setLoop(THREE.LoopOnce); aDie.clampWhenFinished = true; }
   // idle = the walk cycle frozen at the frame where the feet are closest together
   let best = 0, bd = 1e9; const lf = bone('LeftFoot'), rf = bone('RightFoot'); aWalk.play();
   for (let i = 0; i < 24; i++) { const t = walk.duration * i / 24; mixer.setTime(t); root.updateMatrixWorld(true); const d = lf && rf ? lf.getWorldPosition(_v).distanceTo(rf.getWorldPosition(_v2)) : 0; if (d < bd) { bd = d; best = t; } }
   aWalk.stop(); mixer.setTime(0);
   for (const a of [aIdle, aWalk, aRun]) { a.play(); a.setEffectiveWeight(0); } aIdle.time = best; aIdle.timeScale = 0; aIdle.setEffectiveWeight(1);
-  ashModel.body.add(root);
-  ashModel.body.traverse(o => { if (o.isMesh && !root.getObjectById(o.id)) o.visible = false; });   // hide the simple figure, keep its logic
-  const key = new THREE.PointLight(0xffe2c8, 0.9, 5.5, 2); key.position.set(0.6, 2.6, 1.2); ashModel.root.add(key);   // soft key light so he reads against dark floors
-  ashGLB = { root, mixer, aIdle, aWalk, aRun, B, arms, guns, last: new THREE.Vector3().copy(ashModel.root.position), rel: 0, aimW: 0, spd: 0, walkLen: 1.45 / walk.duration, runLen: 4.2 / run.duration };
-  ashModel.longGuns = Object.values(ashModel.sets).filter(st => st !== ashModel.sets.pistols);
-  console.info('Ash model ready:', g.animations.map(c => c.name).join(', '));
+  MODEL.body.add(root);
+  MODEL.body.traverse(o => { if (o.isMesh && !root.getObjectById(o.id) && !(heldPistol && heldPistol.getObjectById(o.id))) o.visible = false; });   // hide the simple figure, keep its logic
+  const key = new THREE.PointLight(0xffe2c8, 0.9, 5.5, 2); key.position.set(0.6, 2.6, 1.2); MODEL.root.add(key);   // soft key light so he reads against dark floors
+  MODEL.glb = { root, mixer, aIdle, aWalk, aRun, aDie, B, arms, guns, heldPistol, last: new THREE.Vector3().copy(MODEL.root.position), rel: 0, aimW: 0, spd: 0, walkLen: 1.45 / walk.duration, runLen: 4.2 / run.duration };
+  MODEL.longGuns = Object.values(MODEL.sets).filter(st => st !== MODEL.sets.pistols);
+  console.info(opt.name || 'Ash', 'model ready:', g.animations.map(c => c.name).join(', '));
 }
-function updateAshGLB(rdt) {
-  const G2 = ashGLB; if (!G2 || !rdt) return;
-  const r = ashModel.root, isPlayer = ash === ashModel, dt = rdt;
+function updateAshGLB(rdt) { updateBrotherGLB(ashModel, rdt); updateBrotherGLB(dannyModel, rdt); }
+function updateBrotherGLB(MODEL, rdt) {
+  const G2 = MODEL.glb; if (!G2 || !rdt) return;
+  const r = MODEL.root, isPlayer = ash === MODEL, dt = rdt;
+  if (G2.heldPistol) G2.heldPistol.visible = MODEL.sets.pistols.g.visible || (isPlayer && P.weapon === 'pistols');
+  if (isPlayer && state === 'dead' && G2.aDie) { if (!G2.dying) { G2.dying = true; G2.aDie.reset().setEffectiveWeight(1).play(); for (const a of [G2.aIdle, G2.aWalk, G2.aRun]) a.setEffectiveWeight(0); } G2.mixer.update(dt); return; }
+  if (G2.dying) { G2.dying = false; G2.aDie.stop(); }
   // speed and heading from how the body actually moved (works for Ash as the player or as Danny's AI partner)
   const dx = r.position.x - G2.last.x, dz = r.position.z - G2.last.z; G2.last.copy(r.position);
   const sp = Math.min(9, Math.hypot(dx, dz) / dt); G2.spd += (sp - G2.spd) * Math.min(1, dt * 10);
@@ -2591,7 +2599,7 @@ function updateAshGLB(rdt) {
   if (isPlayer && P.jump) { G2.aRun.timeScale = 1.6; }
   G2.mixer.update(dt * (isPlayer ? Math.max(0.3, timeScale) : 1));
   // aim: upper body twists back toward where he points; both arms come up when shooting
-  const aiming = isPlayer ? (P.lastShot < 0.9 || P.melee || standoff || (state === 'play' && aimHeld()) || P.weapon !== 'pistols') : ((npcs.find(n => n.model === ashModel) || {}).raise ?? 1) < 0.25;
+  const aiming = isPlayer ? (P.lastShot < 0.9 || P.melee || standoff || (state === 'play' && aimHeld()) || P.weapon !== 'pistols') : ((npcs.find(n => n.model === MODEL) || {}).raise ?? 1) < 0.25;
   G2.aimW += ((aiming ? 1 : 0) - G2.aimW) * Math.min(1, dt * 14);
   const tw = -G2.rel; if (G2.B.Spine) for (const n of ['Spine', 'Spine1', 'Spine2']) if (G2.B[n]) G2.B[n].rotateY(tw / 3);
   if (G2.aimW > 0.01) { G2.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G2.root.matrixWorld).invert();
@@ -2606,7 +2614,7 @@ function updateAshGLB(rdt) {
   // the model's pistols only show while the twin pistols are equipped; other guns use the game's weapon meshes
   const pist = !isPlayer || P.weapon === 'pistols';
   for (const gb of G2.guns) gb.scale.setScalar(pist ? 1 : 0.001);
-  for (const st of ashModel.longGuns) st.g.traverse(o => { if (o.isMesh) o.visible = isPlayer && st.g.visible; });
+  for (const st of MODEL.longGuns) st.g.traverse(o => { if (o.isMesh) o.visible = isPlayer && st.g.visible; });
 }
 function boot() {
   if (isTouch) document.body.classList.add('touchui');
@@ -2616,6 +2624,7 @@ function boot() {
   renderMissionList(); show('title');
   requestAnimationFrame(frame);
   loadAshModel(); loadEnemyModels();
+  fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
 window.__game = { closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
