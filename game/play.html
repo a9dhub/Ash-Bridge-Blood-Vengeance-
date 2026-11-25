@@ -2391,9 +2391,14 @@ let ashGLB = null;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 function loadAshModel() {
   if (!window.GLTFLoader) return;
-  new window.GLTFLoader().load('models/ash.glb', g => {
-    try { setupAshGLB(g); } catch (e) { console.warn('Ash model setup failed, keeping the simple figure', e); }
-  }, undefined, e => console.warn('Ash model not loaded, keeping the simple figure', e));
+  const ok = g => { try { setupAshGLB(g); } catch (e) { console.warn('Ash model setup failed, keeping the simple figure', e); } };
+  const fail = e => console.warn('Ash model not loaded, keeping the simple figure', e);
+  const L = new window.GLTFLoader();
+  // the artifact host serves the model as base64 JSON; plain servers can serve the .glb directly
+  fetch('models/ash.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
+    const bin = atob(j.data), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    L.parse(buf.buffer, '', ok, fail);
+  }).catch(() => L.load('models/ash.glb', ok, undefined, fail));
 }
 function setupAshGLB(g) {
   const root = g.scene, SC = 1.22; root.scale.setScalar(SC);
