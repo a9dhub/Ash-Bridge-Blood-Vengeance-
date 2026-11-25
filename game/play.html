@@ -2415,8 +2415,11 @@ const ENEMY_MODELS = { pistol: { file: 'thug-pistol', scale: 1.14,
     clips: { idle: ['Idle_11'], hold: ['Idle_11'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: ['Dead'] } },
   // Marcus "The Ferryman" Kane, the first boss (Mission 1 at the car, Mission 2 at Pier 9)
   kane: { file: 'boss-kane', scale: 1.32, weapon: 'drum', procAim: true, revBack: true,
-    clips: { idle: ['Idle_03'], hold: ['Idle_03'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: ['Shot_and_Fall_Backward'] } } };
-const modelKeyFor = e => e.kind === 'kane' || e.kind === 'kane_scripted' ? 'kane' : e.kind ? null : e.type;
+    clips: { idle: ['Idle_03'], hold: ['Idle_03'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: ['Shot_and_Fall_Backward'] } },
+  // the Hollow Twins (Rook and Wren share one model; a scarf in each twin's colour tells them apart)
+  twin: { file: 'boss-twin', scale: 1.08, weapon: 'uzi', revBack: true, freezeIdle: true, scarf: true,
+    clips: { idle: ['Walk_Forward_While_Shooting'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walk_Forward_While_Shooting'], aimBack: ['Walk_Forward_While_Shooting'], die: ['Fall_Dead_from_Abdominal_Injury'] } } };
+const modelKeyFor = e => e.kind === 'kane' || e.kind === 'kane_scripted' ? 'kane' : e.kind === 'twin' ? 'twin' : e.kind ? null : e.type;
 // hand-held weapons for empty-handed models (local to the right-hand bone: +Y runs along the fingers)
 function handWeapon(kind) {
   const g = new THREE.Group(), dk = new THREE.MeshLambertMaterial({ color: 0x141416 }), mt = new THREE.MeshPhongMaterial({ color: 0x2a2b30, shininess: 50, specular: 0x555555 });
@@ -2463,19 +2466,22 @@ function attachEnemyGLB(e) {
   const M = enemyModels[modelKeyFor(e)]; if (!M || e.glb) return;
   const root = window.SkeletonUtils.clone(M.scene); root.scale.setScalar(M.scale / (e.cfg.scale || 1));
   if (M.cfg.tint) root.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.color = new THREE.Color(M.cfg.tint); } });
+  if (M.cfg.scarf) { const bc = ((G.bosses || {})[e.id] || {}).color ?? 0xffffff; let nk = null; root.traverse(o => { if (!nk && o.isBone && o.name.endsWith('Neck')) nk = o; });
+    if (nk) { const sc = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.035, 8, 16), new THREE.MeshLambertMaterial({ color: bc, emissive: bc, emissiveIntensity: 0.35 })); sc.rotation.x = Math.PI / 2; sc.position.y = 0.03; nk.add(sc);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.02), sc.material); tail.position.set(0.05, -0.1, 0.07); nk.add(tail); } }
   if (M.cfg.armour) { const plate = new THREE.MeshLambertMaterial({ color: 0x2c3036, map: grimeTex }), bn = n => { let f = null; root.traverse(o => { if (!f && o.isBone && o.name.endsWith(n)) f = o; }); return f; };
     const put = (b, geo, x, y, z) => { if (!b) return; const k = new THREE.Mesh(geo, plate); k.position.set(x, y, z); k.castShadow = true; b.add(k); };
     put(bn('Head'), new THREE.SphereGeometry(0.135, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), 0, 0.09, 0.0);      // helmet
     put(bn('Spine2'), new THREE.BoxGeometry(0.32, 0.24, 0.05), 0, -0.1, 0.15);                                     // chest plate
     put(bn('Spine2'), new THREE.BoxGeometry(0.3, 0.24, 0.05), 0, -0.1, -0.13);                                   // back plate
     put(bn('LeftShoulder'), new THREE.BoxGeometry(0.16, 0.1, 0.16), 0, 0.12, 0); put(bn('RightShoulder'), new THREE.BoxGeometry(0.16, 0.1, 0.16), 0, 0.12, 0); }
-  const mixer = new THREE.AnimationMixer(root), act = {};
+  const mixer = new THREE.AnimationMixer(root), act = {}, used = new Set();
   for (const k of ['idle', 'walk', 'run', 'aimFwd', 'aimBack', 'aimHold', 'die']) {
     const clip = k === 'aimHold' ? (M.clips.hold || M.clips.aimFwd) : M.clips[k]; if (!clip) continue;
-    const a = mixer.clipAction(k === 'aimHold' || (k === 'aimBack' && M.cfg.revBack) || (k === 'aimFwd' && M.clips.aimFwd === M.clips.walk) ? clip.clone() : clip); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); act[k] = a; }
+    const a = mixer.clipAction(used.has(clip) || k === 'aimHold' || (k === 'aimBack' && M.cfg.revBack) || (k === 'aimFwd' && M.clips.aimFwd === M.clips.walk) ? clip.clone() : clip); used.add(clip); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); act[k] = a; }
   if (act.aimHold && !M.clips.hold) { act.aimHold.time = M.aimHold; act.aimHold.timeScale = 0; }
   if (act.die) { act.die.stop(); act.die.setLoop(THREE.LoopOnce); act.die.clampWhenFinished = true; }
-  act.idle.time = Math.random() * M.clips.idle.duration; act.walk.time = Math.random() * M.clips.walk.duration;   // thugs don't move in lockstep
+  if (M.cfg.freezeIdle) { act.idle.time = M.aimHold; act.idle.timeScale = 0; } else act.idle.time = Math.random() * M.clips.idle.duration; act.walk.time = Math.random() * M.clips.walk.duration;   // thugs don't move in lockstep
   e.m.body.visible = false; e.m.root.add(root);
   let gun = null, arms = null;
   if (M.cfg.weapon || M.cfg.procAim) {
