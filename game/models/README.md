@@ -4,7 +4,11 @@
 |---|---|---|---|
 | `ash.glb` (+ `ash.json`, the same file base64-encoded for the artifact host, which does not serve .glb) | Ash Bridge (player) | Meshy AI, rigged with Mixamo ("Crimson Enforcer") | 13.8k vertices, Mixamo skeleton, animations: Running, Walking, Casual_Walk. Textures resized to 1024² WebP (13.2 MB → 1.4 MB) with `gltf-transform resize` + `webp`. |
 
-## How the game uses it (`play.html` → `setupAshGLB` / `updateAshGLB`)
+| `thug-pistol.glb` (+ `.json`) | Pistol thug (every `pistol` enemy) | Meshy AI "Masked Gunman" + Mixamo | 13k vertices. Clips: Idle_11/12, Walking, Running, Walk_Forward/Backward_While_Shooting, dying_backwards, Electrocuted_Fall. Textures 1024² WebP, 13.1 MB → 2.3 MB. |
+
+**Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.
+
+## How the game uses Ash (`play.html` → `setupAshGLB` / `updateAshGLB`)
 - The procedural Ash rig stays as the invisible "logic body": its muzzles still spawn bullets, and its pivot still tilts for the dive, roll, lean and melee. The skinned model rides inside it.
 - **Walk/run blend** by actual speed. Idle is the walk cycle frozen on its feet-together frame. Backpedalling plays the cycle in reverse.
 - **Legs follow the movement direction** while the spine twists back toward the aim (up to 90°).
