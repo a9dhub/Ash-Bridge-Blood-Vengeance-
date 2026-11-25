@@ -6,6 +6,10 @@
 
 | `thug-pistol.glb` (+ `.json`) | Pistol thug (every `pistol` enemy) | Meshy AI "Masked Gunman" + Mixamo | 13k vertices. Clips: Idle_11/12, Walking, Running, Walk_Forward/Backward_While_Shooting, dying_backwards, Electrocuted_Fall. Textures 1024² WebP, 13.1 MB → 2.3 MB. |
 
+| `merc-rifle.glb` (+ `.json`) | Rifle merc (every `rifle` enemy) | Meshy AI "Shadow Operative" + Mixamo | 18.5k vertices, 16 clips. Uses Idle/Alert, Walk_Forward_While_Shooting (also as his patrol walk, because plain Walking swings the rifle one-handed), Running, Walk_Backward_with_Gun. **No death clip:** the game topples him backwards in code. 14.3 MB → 2.5 MB. |
+
+All looping clips have their sideways root motion removed (`inPlace`), so animations can't slide a character away from where the game puts him.
+
 **Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.
 
 ## How the game uses Ash (`play.html` → `setupAshGLB` / `updateAshGLB`)
