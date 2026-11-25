@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Ash Bridge</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -290,7 +291,12 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+window.THREE = THREE; window.GLTFLoader = GLTFLoader;
+</script>
 <script src="missions/mission01.js"></script>
 <script src="missions/mission02.js"></script>
 <script src="missions/mission03.js"></script>
@@ -298,7 +304,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 <script src="missions/mission05.js"></script>
 <script src="missions/mission06.js"></script>
 <script src="missions/mission07.js"></script>
-<script>
+<script type="module">
 (function () {
 'use strict';
 const MISSIONS = window.MISSIONS;
@@ -2198,6 +2204,7 @@ function render(rdt) {
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += (Math.random()-.5) * shake; camera.position.z += (Math.random()-.5) * shake; shake = Math.max(0, shake - rdt * 2); }
   camLook.set(camPos.x, 0.8, camPos.z - back); camera.lookAt(camLook);
+  if (window.__camOverride) { const o = window.__camOverride(P); camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); } // test hook: close-up camera
   for (const l of neonLights) { const k = l.userData.kind;
     if (k === 'flicker') l.intensity = l.userData.base * (Math.random() < 0.05 ? 0.2 : 1);
     if (k === 'neon') l.intensity = l.userData.base * (0.9 + Math.sin(stats.t * 9) * 0.06);
@@ -2233,6 +2240,7 @@ function frame(now) {
   updateWeather(rdt); updateMusic(rdt);
   if (state === 'play') step(rdt);
   render(state === 'play' ? rdt : (flags.vaneLift ? rdt : 0));
+  updateAshGLB(state === 'play' ? rdt : 0);
   requestAnimationFrame(frame);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerHeight > innerWidth ? 55 : 45; camera.updateProjectionMatrix(); parkSticks(); }
@@ -2377,6 +2385,76 @@ $('controlsHelp').innerHTML = isTouch
   : '<div><b>WASD</b> move</div><div><b>Mouse</b> aim · <b>Click</b> fire</div><div><b>Space</b> jump (dive + roll)</div><div><b>F / right-click</b> melee up close</div><div><b>Push into a wall</b> to take cover</div><div><b>1–4 / Q / wheel</b> weapons</div><div><b>Shift</b> bullet time</div><div><b>E</b> Dead-Eye</div>';
 $('hint').textContent = isTouch ? '' : 'WASD move · mouse aim · click fire · Space jump · F melee · 1-4 / Q weapons · Shift bullet time · E Dead-Eye · P pause';
 
+// ================================================================== ASH: rigged 3D model (models/ash.glb)
+// The procedural rig stays as the invisible "logic body" (muzzle points, dive/roll pivot); the skinned model rides on it.
+let ashGLB = null;
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+function loadAshModel() {
+  if (!window.GLTFLoader) return;
+  new window.GLTFLoader().load('models/ash.glb', g => {
+    try { setupAshGLB(g); } catch (e) { console.warn('Ash model setup failed, keeping the simple figure', e); }
+  }, undefined, e => console.warn('Ash model not loaded, keeping the simple figure', e));
+}
+function setupAshGLB(g) {
+  const root = g.scene, SC = 1.22; root.scale.setScalar(SC);
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+    if (o.material) { o.material.envMapIntensity = 0.6; o.material.roughness = Math.max(0.45, o.material.roughness ?? 0.6); } } });
+  const bone = n => { let f = null; root.traverse(o => { if (!f && o.isBone && (o.name === n || o.name === 'mixamorig' + n || o.name.endsWith(n))) f = o; }); return f; };
+  const B = {}; for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']) B[n] = bone(n);
+  const guns = ['Bone_021', 'Bone_026'].map(bone).filter(Boolean);                     // the pistols baked into the model's hands
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), modelQ = o => { const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); const q = new THREE.Quaternion(); m.decompose(_v2, q, _v); return q; };
+  const modelP = o => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
+  const arms = ['Left', 'Right'].map(sd => { const a = B[sd + 'Arm'], f = B[sd + 'ForeArm'], h = B[sd + 'Hand']; if (!a || !f) return null;
+    return { a, f, h, side: modelP(a).x > 0 ? 1 : -1, bindQ: modelQ(a), bindDir: modelP(f).sub(modelP(a)).normalize(), fBind: f.quaternion.clone(), hBind: h ? h.quaternion.clone() : null }; }).filter(Boolean);
+  const mixer = new THREE.AnimationMixer(root), clip = n => g.animations.find(c => c.name === n);
+  const walk = clip('Walking') || g.animations[0], run = clip('Running') || walk;
+  const aWalk = mixer.clipAction(walk), aRun = mixer.clipAction(run), aIdle = mixer.clipAction(walk.clone());
+  // idle = the walk cycle frozen at the frame where the feet are closest together
+  let best = 0, bd = 1e9; const lf = bone('LeftFoot'), rf = bone('RightFoot'); aWalk.play();
+  for (let i = 0; i < 24; i++) { const t = walk.duration * i / 24; mixer.setTime(t); root.updateMatrixWorld(true); const d = lf && rf ? lf.getWorldPosition(_v).distanceTo(rf.getWorldPosition(_v2)) : 0; if (d < bd) { bd = d; best = t; } }
+  aWalk.stop(); mixer.setTime(0);
+  for (const a of [aIdle, aWalk, aRun]) { a.play(); a.setEffectiveWeight(0); } aIdle.time = best; aIdle.timeScale = 0; aIdle.setEffectiveWeight(1);
+  ashModel.body.add(root);
+  ashModel.body.traverse(o => { if (o.isMesh && !root.getObjectById(o.id)) o.visible = false; });   // hide the simple figure, keep its logic
+  const key = new THREE.PointLight(0xffe2c8, 0.9, 5.5, 2); key.position.set(0.6, 2.6, 1.2); ashModel.root.add(key);   // soft key light so he reads against dark floors
+  ashGLB = { root, mixer, aIdle, aWalk, aRun, B, arms, guns, last: new THREE.Vector3().copy(ashModel.root.position), rel: 0, aimW: 0, spd: 0, walkLen: 1.45 / walk.duration, runLen: 4.2 / run.duration };
+  ashModel.longGuns = Object.values(ashModel.sets).filter(st => st !== ashModel.sets.pistols);
+  console.info('Ash model ready:', g.animations.map(c => c.name).join(', '));
+}
+function updateAshGLB(rdt) {
+  const G2 = ashGLB; if (!G2 || !rdt) return;
+  const r = ashModel.root, isPlayer = ash === ashModel, dt = rdt;
+  // speed and heading from how the body actually moved (works for Ash as the player or as Danny's AI partner)
+  const dx = r.position.x - G2.last.x, dz = r.position.z - G2.last.z; G2.last.copy(r.position);
+  const sp = Math.min(9, Math.hypot(dx, dz) / dt); G2.spd += (sp - G2.spd) * Math.min(1, dt * 10);
+  let rel = 0, back = false;
+  if (G2.spd > 0.4) { rel = Math.atan2(dx, dz) - r.rotation.y; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); if (Math.abs(rel) > Math.PI / 2 + 0.1) { rel -= Math.sign(rel) * Math.PI; back = true; } }
+  G2.rel += (rel - G2.rel) * Math.min(1, dt * 10); G2.root.rotation.y = G2.rel;                     // legs head where he walks
+  // blend idle -> walk -> run by speed; play backwards when backpedalling
+  const s = G2.spd, wRun = Math.max(0, Math.min(1, (s - 3.2) / 1.8)), wMove = Math.min(1, s / 1.2);
+  G2.aIdle.setEffectiveWeight(1 - wMove); G2.aWalk.setEffectiveWeight(wMove * (1 - wRun)); G2.aRun.setEffectiveWeight(wMove * wRun);
+  const dir = back ? -1 : 1; G2.aWalk.timeScale = dir * Math.max(0.6, s / (G2.walkLen * 1.0)) * 0.55; G2.aRun.timeScale = dir * Math.max(0.7, s / G2.runLen) * 0.9;
+  if (isPlayer && P.jump) { G2.aRun.timeScale = 1.6; }
+  G2.mixer.update(dt * (isPlayer ? Math.max(0.3, timeScale) : 1));
+  // aim: upper body twists back toward where he points; both arms come up when shooting
+  const aiming = isPlayer ? (P.lastShot < 0.9 || P.melee || standoff || (state === 'play' && aimHeld()) || P.weapon !== 'pistols') : ((npcs.find(n => n.model === ashModel) || {}).raise ?? 1) < 0.25;
+  G2.aimW += ((aiming ? 1 : 0) - G2.aimW) * Math.min(1, dt * 14);
+  const tw = -G2.rel; if (G2.B.Spine) for (const n of ['Spine', 'Spine1', 'Spine2']) if (G2.B[n]) G2.B[n].rotateY(tw / 3);
+  if (G2.aimW > 0.01) { G2.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G2.root.matrixWorld).invert();
+    const rec = isPlayer ? (P.recoil || 0) : 0;
+    for (const A of G2.arms) {
+      const tgt = _v.set(Math.sin(tw) - A.side * 0.13 * Math.cos(tw), 0.04 + rec * 0.18, Math.cos(tw) + A.side * 0.13 * Math.sin(tw)).normalize();
+      const want = _q.setFromUnitVectors(A.bindDir, tgt).multiply(A.bindQ);                        // arm pointing at the target (model space)
+      const pm = new THREE.Matrix4().multiplyMatrices(inv, A.a.parent.matrixWorld); pm.decompose(_v2, _q2, new THREE.Vector3());
+      const local = _q3.copy(_q2).invert().multiply(want);
+      A.a.quaternion.slerp(local, G2.aimW); A.f.quaternion.slerp(A.fBind, G2.aimW); if (A.h) A.h.quaternion.slerp(A.hBind, G2.aimW); }
+  }
+  // the model's pistols only show while the twin pistols are equipped; other guns use the game's weapon meshes
+  const pist = !isPlayer || P.weapon === 'pistols';
+  for (const gb of G2.guns) gb.scale.setScalar(pist ? 1 : 0.001);
+  for (const st of ashModel.longGuns) st.g.traverse(o => { if (o.isMesh) o.visible = isPlayer && st.g.visible; });
+}
 function boot() {
   if (isTouch) document.body.classList.add('touchui');
   addEventListener('pointerdown', () => { initAudio(); if (actx && actx.state === 'suspended') actx.resume(); }, { once: true });
@@ -2384,8 +2462,9 @@ function boot() {
   P.x = 0; P.z = 0; camPos.set(0, 22, 8);
   renderMissionList(); show('title');
   requestAnimationFrame(frame);
+  loadAshModel();
 }
-window.__game = { testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
