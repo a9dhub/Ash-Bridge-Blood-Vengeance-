@@ -10,6 +10,8 @@
 
 | `goon-uzi.glb` (+ `.json`) | Uzi goon (every `uzi` enemy) | Meshy AI "Masked Tactical Operative" + Mixamo, **empty hands** | 16k vertices, full finger bones. Clips: Idle_11, Walking, Running, dying_backwards. The Uzi is a game mesh on the right-hand bone (`handWeapon`). When he fights, both arms are raised in code (`procAim`). Backpedalling plays Walking in reverse (`revBack`). 13 MB → 2.1 MB. |
 
+| `enforcer-shotgun.glb` (+ `.json`) | Shotgun enforcer (every `shotgun` enemy) | Meshy AI "Tactical Enforcer" + Mixamo, empty hands | 16.8k vertices. Clips: Idle_11, Walking, Running, Dead. Pump shotgun is a game mesh on the right hand. Arms are raised in code when he fights. 13 MB → 2.1 MB. |
+
 All looping clips have their sideways root motion removed (`inPlace`), so animations can't slide a character away from where the game puts him.
 
 **Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.
