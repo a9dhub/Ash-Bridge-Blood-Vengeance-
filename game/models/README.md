@@ -12,6 +12,9 @@
 
 | `enforcer-shotgun.glb` (+ `.json`) | Shotgun enforcer (every `shotgun` enemy) | Meshy AI "Tactical Enforcer" + Mixamo, empty hands | 16.8k vertices. Clips: Idle_11, Walking, Running, Dead. Pump shotgun is a game mesh on the right hand. Arms are raised in code when he fights. 13 MB → 2.1 MB. |
 
+| `boss-kane.glb` (+ `.json`) | Marcus "The Ferryman" Kane, first boss (Mission 1 at the car, Mission 2 at Pier 9) | Meshy AI "Battle Worn Operative" + Mixamo, empty hands | 17.7k vertices. Clips: Idle_03, Walking, Running, Shot_and_Fall_Backward. Drum-fed SMG on the right hand. 14 MB → 2.6 MB. |
+| *(reuses `enforcer-shotgun`)* | Armoured thug (every `armored` enemy) | — | The enforcer model scaled to 1.3, tinted steel-grey, with a helmet, chest and back plates and shoulder pads bolted to the bones. Carries a rifle. |
+
 All looping clips have their sideways root motion removed (`inPlace`), so animations can't slide a character away from where the game puts him.
 
 **Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.
