@@ -386,7 +386,40 @@ function propTex(kind) {
   else if (kind === 'books') { g.fillStyle = '#2a1c12'; g.fillRect(0, 0, 128, 128); for (let row = 0; row < 4; row++) { let x = 2; while (x < 124) { const w = 4 + Math.random() * 7; g.fillStyle = ['#6a1a1a', '#1a3a5a', '#3a4a1a', '#7a6a3a', '#3a2a4a', '#a89070'][Math.random() * 6 | 0]; g.fillRect(x, row * 32 + 4 + Math.random() * 5, w, 26); x += w + 1; } g.fillStyle = '#140c06'; g.fillRect(0, row * 32 + 30, 128, 3); } }
   else if (kind === 'servers') { g.fillStyle = '#101418'; g.fillRect(0, 0, 128, 128); for (let y = 4; y < 128; y += 10) { g.fillStyle = '#1c2228'; g.fillRect(4, y, 120, 8); for (let k = 0; k < 4; k++) { g.fillStyle = Math.random() < .7 ? '#3fd17a' : '#ff4030'; g.fillRect(100 + k * 5, y + 3, 2, 2); } } }
   else if (kind === 'hedge') { g.fillStyle = '#1e3a18'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < .5 ? '#2e5224' : '#122a10'; g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 0, 7); g.fill(); } }
+  else if (kind === 'brick') { g.fillStyle = '#5a4a44'; g.fillRect(0, 0, 128, 128); for (let row = 0; row < 8; row++) for (let col = -1; col < 4; col++) { const x = col * 36 + (row % 2) * 18, y = row * 16; const v = 150 + Math.random() * 60 | 0;
+      g.fillStyle = `rgb(${v},${v * .82 | 0},${v * .72 | 0})`; g.fillRect(x + 2, y + 2, 32, 12); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 2, y + 11, 32, 3); }
+    noise(g, 500, '#000', '#fff', .08); }
+  else if (kind === 'plaster') { g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, 128, 128); noise(g, 1600, '#b8b0a4', '#f4efe6', .35);
+    g.fillStyle = 'rgba(70,50,40,.10)'; for (let i = 0; i < 4; i++) { const x = Math.random() * 128; g.fillRect(x, 0, 2 + Math.random() * 5, 128); }   // water streaks
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 106, 128, 3); g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, 109, 128, 19); }      // dado rail and darker skirting band
+  else if (kind === 'blocks') { g.fillStyle = '#9a9ea4'; g.fillRect(0, 0, 128, 128); noise(g, 1200, '#7a7e84', '#c4c8cc', .3);
+    g.fillStyle = 'rgba(0,0,0,.35)'; for (let row = 0; row < 4; row++) { g.fillRect(0, row * 32, 128, 2); for (let col = 0; col < 2; col++) g.fillRect(col * 64 + (row % 2) * 32, row * 32, 2, 32); } }
+  else if (kind === 'planks') { g.fillStyle = '#6a4a2c'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 8; i++) { const v = 90 + Math.random() * 40 | 0; g.fillStyle = `rgb(${v},${v * .7 | 0},${v * .45 | 0})`; g.fillRect(0, i * 16, 128, 15);
+      g.strokeStyle = 'rgba(0,0,0,.18)'; g.beginPath(); for (let k = 0; k < 3; k++) { const y = i * 16 + 3 + k * 4; g.moveTo(0, y); g.bezierCurveTo(40, y + 2, 80, y - 2, 128, y + 1); } g.stroke(); g.fillStyle = '#20140a'; g.fillRect(0, i * 16 + 15, 128, 1); } }
+  else if (kind === 'cabinet') { g.fillStyle = '#e8e4dc'; g.fillRect(0, 0, 128, 128); noise(g, 400, '#d0ccc4', '#fff', .2); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2;
+    for (const x of [2, 66]) { g.strokeRect(x + 2, 10, 58, 112); g.strokeRect(x + 8, 16, 46, 100); } g.fillStyle = '#555'; g.fillRect(56, 30, 3, 18); g.fillRect(70, 30, 3, 18); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, 128, 6); }
+  else if (kind === 'steel') { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#c8ccd0'); gr.addColorStop(1, '#8a8e94'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    g.globalAlpha = .12; for (let y = 0; y < 128; y++) { g.fillStyle = Math.random() < .5 ? '#000' : '#fff'; g.fillRect(0, y, 128, 1); } g.globalAlpha = 1; noise(g, 200, '#5a3a20', '#3a2a20', .25); }
+  else if (kind === 'stripes') { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#e8e0d0' : '#8a1a22'; g.fillRect(i * 16, 0, 16, 128); } noise(g, 600, '#000', '#3a2a20', .2); }
+  else if (kind === 'stone') { g.fillStyle = '#b0a898'; g.fillRect(0, 0, 128, 128); noise(g, 2200, '#8a8274', '#d8d0c0', .35); g.strokeStyle = 'rgba(40,30,20,.25)'; g.lineWidth = 1;
+    for (let i = 0; i < 6; i++) { g.beginPath(); let x = Math.random() * 128, y = Math.random() * 128; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (Math.random() - .5) * 30; y += Math.random() * 20; g.lineTo(x, y); } g.stroke(); } }
+  else if (kind === 'roller') { g.fillStyle = '#7a8088'; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 128; y += 8) { const gr = g.createLinearGradient(0, y, 0, y + 8); gr.addColorStop(0, '#5a6068'); gr.addColorStop(.5, '#a8aeb6'); gr.addColorStop(1, '#4a5058'); g.fillStyle = gr; g.fillRect(0, y, 128, 8); }
+    noise(g, 400, '#6a3a1a', '#3a2010', .3); }
+  else if (kind === 'lattice') { g.clearRect(0, 0, 128, 128); g.strokeStyle = '#fff'; g.lineWidth = 9; g.strokeRect(4, 4, 120, 120); g.lineWidth = 7; g.beginPath(); g.moveTo(4, 4); g.lineTo(124, 124); g.moveTo(124, 4); g.lineTo(4, 124); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return (PROP_TEX[kind] = t);
+}
+// Box UVs in world units, so one shared texture tiles evenly across walls and props of any size (unit = metres per tile)
+function worldUV(geo, w, h, d, unit = 2) {
+  const uv = geo.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / unit, uv.getY(i) * dims[f][1] / unit); }
+  uv.needsUpdate = true; return geo;
+}
+const WALLMAT = {};
+function wallMat(c) {   // walls: plaster in houses and offices, brick for the darker brown walls, concrete block for the blue-grey ones
+  if (WALLMAT[c]) return WALLMAT[c];
+  const hsl = new THREE.Color(c).getHSL({}), kind = hsl.l < 0.33 && hsl.h < 0.15 && hsl.s > 0.03 ? 'brick' : hsl.h > 0.5 && hsl.s > 0.05 ? 'blocks' : 'plaster';
+  const col = new THREE.Color(c).lerp(new THREE.Color(0xffffff), kind === 'plaster' ? 0.35 : 0.25);
+  return (WALLMAT[c] = new THREE.MeshLambertMaterial({ color: col, map: propTex(kind) }));
 }
 const texMat = (kind, color, rx = 1, ry = 1) => { const t = propTex(kind).clone(); t.needsUpdate = true; t.repeat.set(rx, ry); return new THREE.MeshLambertMaterial({ map: t, color }); };
 // Dress a prop: the collider stays the plain box; the box becomes invisible and detailed parts hang off it (so hiding / moving the prop still works).
@@ -397,6 +430,126 @@ function dressProp(m, name, w, d, h, c) {
   const lo = -h / 2, n = name.toLowerCase(), long = d >= w, L = long ? d : w, S = long ? w : d;
   const dark = new THREE.Color(c).multiplyScalar(0.55).getHex(), light = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.18).getHex();
   if (/explosive|fuse|vault door|signal levers|bollard/.test(n) && !/drum|forklift|car|range|stove/.test(n)) return;
+  // ---- shaped props (the collider box hides; parts hang off it)
+  const MS = (col, metal = 0.5, rough = 0.45, map = null) => new THREE.MeshStandardMaterial({ color: col, metalness: metal, roughness: rough, map });
+  const TX = (kind, col, rx = 1, ry = 1) => texMat(kind, col, rx, ry);
+  const hi = h / 2, ax = (a, b) => long ? [b, a] : [a, b];          // ax(alongLong, across) -> [x, z]
+  const stone = TX('stone', c === 0x111111 ? 0xb0a898 : c);
+  if (/locomotive/.test(n)) { m.material = MS(c, 0.4, 0.5); const cab = Math.min(3.5, L * 0.3);
+    { const [x, z] = ax(L / 2 - cab / 2, 0); B(long ? S * 0.96 : cab, 0.9, long ? cab : S * 0.96, MS(0x2a2a30, .5, .4), x, hi + 0.45, z); }
+    { const [x, z] = ax(L / 2 - cab / 2, 0); B(long ? S * 0.98 : cab * 0.8, 0.35, long ? cab * 0.8 : S * 0.98, MS(0x0a1018, .9, .1), x, hi + 0.55, z); }
+    for (const e of [-.35, 0, .35]) for (const s2 of [-1, 1]) { const [x, z] = ax(e * L, s2 * S / 2); C(0.42, 0.2, 0x1a1a1a, x, lo + 0.1, z).rotation[long ? 'x' : 'z'] = Math.PI / 2; }
+    { const [x, z] = ax(-L * 0.2, 0); C(0.25, 0.6, 0x111111, x, hi + 0.3, z, 12); } return; }
+  if (/tv unit/.test(n)) { m.material = hideMat; B(w, h * 0.45, d, TX('planks', 0xffffff), 0, lo + h * 0.225, 0);
+    const [x, z] = ax(0, 0); B(long ? 0.08 : L * 0.8, h * 0.5, long ? L * 0.8 : 0.08, MS(0x050507, .3, .2), x, lo + h * 0.72, z);
+    B(long ? 0.09 : L * 0.74, h * 0.42, long ? L * 0.74 : 0.09, new THREE.MeshBasicMaterial({ color: 0x14202c }), x, lo + h * 0.72, z); return; }
+  if (/awning/.test(n)) { m.material = hideMat; const a = add(new THREE.BoxGeometry(w, 0.05, d), TX('stripes', 0xffffff, L / 2, 1), 0, lo + h * 0.55, 0); a.rotation[long ? 'z' : 'x'] = 0.45;
+    for (const e of [-1, 1]) { const [x, z] = ax(e * L * 0.45, S * 0.3); C(0.04, h * 0.7, 0x2a2a2a, x, lo + h * 0.35, z, 8); } return; }
+  if (/wall safe/.test(n)) { m.material = TX('steel', 0x8a8e94); const [fx, fz] = ax(0, S / 2 + 0.01); const k = C(Math.min(w, d, h) * 0.18, 0.06, MS(0xc8c8c8, .9, .2), fx * 0 + (long ? S / 2 + .02 : 0), 0, long ? 0 : S / 2 + .02, 20); k.rotation[long ? 'z' : 'x'] = Math.PI / 2;
+    B(long ? 0.03 : L * 0.84, h * 0.84, long ? L * 0.84 : 0.03, MS(0x5a5e64, .8, .35), long ? S / 2 + .01 : 0, 0, long ? 0 : S / 2 + .01); return; }
+  if (/toy chest/.test(n)) { m.material = TX('planks', 0xd89a6a); B(w + 0.06, 0.08, d + 0.06, 0x6a3a1a, 0, hi + 0.04, 0);
+    for (const [cx, cz, cc] of [[-.2, .1, 0xd04040], [.15, -.15, 0x4080d0], [.05, .2, 0xe0c040]]) B(0.18, 0.18, 0.18, cc, cx * w, hi + 0.17, cz * d); return; }
+  if (/porch steps|loading ramp/.test(n)) { m.material = hideMat; const mat = /ramp/.test(n) ? TX('steel', 0x9a9a9a) : TX('stone', 0xb0a090);
+    if (/ramp/.test(n)) { const r = add(new THREE.BoxGeometry(w, 0.15, d), mat, 0, lo + h / 2, 0); r.rotation[long ? 'x' : 'z'] = (long ? 1 : -1) * Math.atan2(h, L) ; r.scale[long ? 'z' : 'x'] = 1.05; return; }
+    const k = 3; for (let i = 0; i < k; i++) { const sl = L * (1 - i / k), hh = h * (i + 1) / k, [x, z] = ax(L / 2 - sl / 2, 0); B(long ? S : sl, hh, long ? sl : S, mat, x, lo + hh / 2, z); } return; }
+  if (/mailbox/.test(n)) { m.material = hideMat; const cnt = /mailboxes/.test(n) ? Math.max(2, Math.round(L / 0.5)) : 1;
+    for (let i = 0; i < cnt; i++) { const t = cnt > 1 ? ((i + .5) / cnt - .5) * L : 0, [x, z] = ax(t, 0); C(0.04, h * 0.6, 0x2a2a2a, x, lo + h * 0.3, z, 8);
+      const bx = B(0.3, 0.26, 0.45, MS(cnt > 1 ? 0x8a8e94 : 0x1a3a7a, .6, .4), x, lo + h * 0.75, z); bx.rotation.y = long ? Math.PI / 2 : 0;
+      const top = add(new THREE.CylinderGeometry(0.15, 0.15, 0.45, 14, 1, false, 0, Math.PI), bx.material, x, lo + h * 0.75 + 0.13, z); top.rotation.set(0, long ? Math.PI / 2 : 0, Math.PI / 2); top.rotation.order = 'YXZ'; } return; }
+  if (/hydrant/.test(n)) { m.material = hideMat; const red = MS(0xb8261c, .3, .5); C(Math.min(w, d) * 0.3, h * 0.75, red, 0, lo + h * 0.375, 0, 14);
+    add(new THREE.SphereGeometry(Math.min(w, d) * 0.3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), red, 0, lo + h * 0.75, 0); C(Math.min(w, d) * 0.4, 0.06, red, 0, lo + h * 0.08, 0, 14);
+    for (const e of [-1, 1]) { const nz = C(0.06, 0.22, MS(0xd8d8d8, .8, .3), e * Math.min(w, d) * 0.32, lo + h * 0.55, 0, 10); nz.rotation.z = Math.PI / 2; } return; }
+  if (/trash can/.test(n)) { m.material = hideMat; const k = Math.max(1, Math.round(L / 0.7)); for (let i = 0; i < k; i++) { const [x, z] = ax(((i + .5) / k - .5) * L, 0), r = Math.min(S, L / k) * 0.42;
+      const can = add(new THREE.CylinderGeometry(r, r * 0.88, h * 0.92, 16), TX('roller', 0x8a9098, 1, 2), x, lo + h * 0.46, z); can.rotation.y = i;
+      C(r * 1.08, 0.06, MS(0x5a5e64, .7, .4), x, lo + h * 0.95, z, 16); } return; }
+  if (/tyre/.test(n)) { m.material = hideMat; const tm = MS(0x141414, 0, .9); for (const [cx, cz] of [[-.25, -.2], [.25, .2], [.2, -.25]]) { const r = Math.min(w, d) * 0.24, k = Math.max(2, Math.round(h / 0.24));
+      for (let i = 0; i < k; i++) { const t = add(new THREE.TorusGeometry(r, r * 0.42, 8, 18), tm, cx * w + (Math.random() - .5) * .05, lo + 0.12 + i * (h - 0.12) / k, cz * d); t.rotation.x = Math.PI / 2; } } return; }
+  if (/roller door/.test(n)) { m.material = TX('roller', c, Math.max(1, L / 2), Math.max(1, h / 2)); const [x, z] = ax(0, S / 2 + 0.02);
+    for (let i = 0; i < 6; i++) { const lk = add(new THREE.TorusGeometry(0.05, 0.015, 6, 10), MS(0xb0b0b0, .9, .3), long ? x : -0.18 + i * 0.07, -0.1 + (i % 2) * 0.02, long ? -0.18 + i * 0.07 : z); lk.rotation.y = long ? Math.PI / 2 : 0; if (i % 2) lk.rotation.x = Math.PI / 2; }
+    B(0.14, 0.2, 0.08, MS(0x8a7a3a, .8, .35), long ? x : 0.04, -0.25, long ? 0.04 : z); return; }
+  if (/crane leg|antenna mast/.test(n)) { m.material = hideMat; const col = MS(/antenna/.test(n) ? 0x6a6e74 : c, .5, .45); const r = Math.min(w, d) * 0.42;
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B(0.12, h, 0.12, col, a * r, 0, b * r);
+    const lt = TX('lattice', /antenna/.test(n) ? 0x6a6e74 : c, 1, Math.max(1, Math.round(h / (r * 2)))); lt.transparent = true; lt.alphaTest = 0.5; lt.side = THREE.DoubleSide;
+    for (const [a, rot] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { const pl = add(new THREE.PlaneGeometry(r * 2, h), lt, rot ? a * r : 0, 0, rot ? 0 : a * r); pl.rotation.y = rot ? Math.PI / 2 : 0; }
+    if (/antenna/.test(n)) add(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2020 }), 0, hi + 0.1, 0); return; }
+  if (/crane cab|gatehouse|roof door|tool shed|engine shed|broken elevator/.test(n)) { // small buildings: textured walls, roof, door, windows
+    const kind = /shed/.test(n) && !/engine/.test(n) ? 'planks' : /engine|gatehouse/.test(n) ? 'brick' : /elevator/.test(n) ? 'steel' : 'blocks';
+    m.material = TX(kind, /crane cab/.test(n) ? c : 0xffffff, Math.max(1, L / 2), Math.max(1, h / 2));
+    const roofC = /crane/.test(n) ? new THREE.Color(c).multiplyScalar(.7).getHex() : 0x2a2624;
+    if (/tool shed|gatehouse/.test(n)) { const rf = B(w + 0.3, 0.1, d + 0.3, roofC, 0, hi + 0.25, 0); rf.rotation[long ? 'x' : 'z'] = 0.12; } else B(w + 0.1, 0.12, d + 0.1, roofC, 0, hi + 0.06, 0);
+    const [fx, fz] = ax(0, S / 2 + 0.02), doorW = Math.min(L * 0.4, /engine/.test(n) ? 4 : 0.9), doorH = Math.min(h * 0.85, /engine/.test(n) ? 3.6 : 2);
+    const door = /engine/.test(n) ? TX('roller', 0x8a8e94, 2, 2) : /elevator/.test(n) ? MS(0xb0b4b8, .9, .25) : MS(0x3a2a1c, .1, .7);
+    if (/elevator/.test(n)) { for (const e of [-1, 1]) B(long ? 0.04 : doorW / 2 - 0.05, doorH, long ? doorW / 2 - 0.05 : 0.04, door, long ? fx : e * doorW / 4 + e * 0.06, lo + doorH / 2, long ? e * doorW / 4 + e * 0.06 : fz); }
+    else B(long ? 0.04 : doorW, doorH, long ? doorW : 0.04, door, long ? fx : 0, lo + doorH / 2, long ? 0 : fz);
+    if (!/elevator|roof door/.test(n)) for (const e of [-1, 1]) { const winM = MS(0x101820, .9, .1); winM.emissive = new THREE.Color(0x2a2010); B(long ? 0.04 : 0.7, 0.5, long ? 0.7 : 0.04, winM, long ? fx : e * L * 0.32, lo + h * 0.62, long ? e * L * 0.32 : fz); }
+    return; }
+  if (/speedboat/.test(n)) { m.material = hideMat; const hull = add(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), MS(c, .3, .3), 0, lo + h * 0.6, 0);
+    hull.scale.set(long ? S / 2 : L / 2, h * 0.6, long ? L / 2 : S / 2); B(long ? S * .9 : L * .9, 0.06, long ? L * .9 : S * .9, TX('planks', 0xffffff, 1, 3), 0, lo + h * 0.6, 0);
+    const [x, z] = ax(L * 0.12, 0); const ws = B(long ? S * .8 : 0.05, 0.45, long ? 0.05 : S * .8, MS(0x203040, .9, .1), x, lo + h * 0.6 + .25, z); ws.rotation[long ? 'x' : 'z'] = 0.35 * (long ? 1 : -1);
+    { const [x2, z2] = ax(-L * 0.42, 0); B(0.4, 0.5, 0.4, MS(0x1a1a1a, .6, .4), x2, lo + h * 0.6 + 0.1, z2); }
+    { const [x3, z3] = ax(-L * 0.1, 0); B(long ? S * .7 : 0.5, 0.3, long ? 0.5 : S * .7, 0x8a1a1a, x3, lo + h * 0.6 + .15, z3); } return; }
+  if (/aquarium/.test(n)) { m.material = hideMat; B(w, h * 0.35, d, 0x1a1410, 0, lo + h * 0.175, 0);
+    const water = new THREE.MeshStandardMaterial({ color: 0x2a8ab0, emissive: 0x0a3a5a, transparent: true, opacity: 0.55, metalness: .2, roughness: .05 }); B(w * .96, h * 0.62, d * .96, water, 0, lo + h * 0.66, 0);
+    for (let i = 0; i < 8; i++) { const f = add(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: [0xff8a20, 0xffd040, 0x40c0ff][i % 3] }), (Math.random() - .5) * w * .8, lo + h * (0.45 + Math.random() * 0.4), (Math.random() - .5) * d * .8); f.scale.set(1.6, 1, .6); }
+    B(w + .04, 0.05, d + .04, 0x111111, 0, hi, 0); return; }
+  if (/fountain/.test(n)) { m.material = hideMat; const r = Math.min(w, d) / 2, dry = /dry/.test(n);
+    add(new THREE.CylinderGeometry(r, r * 1.04, h * 0.35, 32, 1, true), stone, 0, lo + h * 0.175, 0).material.side = THREE.DoubleSide;
+    add(new THREE.TorusGeometry(r, 0.09, 8, 32), stone, 0, lo + h * 0.35, 0).rotation.x = Math.PI / 2;
+    add(new THREE.CircleGeometry(r * 0.97, 32), dry ? TX('stone', 0x6a6458) : new THREE.MeshStandardMaterial({ color: 0x1a4a5a, emissive: 0x06202a, metalness: .3, roughness: .05 }), 0, lo + h * (dry ? 0.06 : 0.26), 0).rotation.x = -Math.PI / 2;
+    C(r * 0.14, h * 0.75, stone, 0, lo + h * 0.55, 0, 14); add(new THREE.CylinderGeometry(r * 0.45, r * 0.15, h * 0.12, 20), stone, 0, lo + h * 0.85, 0); add(new THREE.SphereGeometry(r * 0.12, 12, 10), stone, 0, lo + h * 0.97, 0); return; }
+  if (/water tower/.test(n)) { m.material = hideMat; const r = Math.min(w, d) / 2, wood = TX('planks', 0xffffff, 3, 1); wood.map.rotation = Math.PI / 2;
+    add(new THREE.CylinderGeometry(r * 0.92, r * 0.92, h * 0.45, 24), wood, 0, lo + h * 0.7, 0); add(new THREE.ConeGeometry(r * 1.02, h * 0.18, 24), MS(0x2a2a2e, .5, .5), 0, lo + h * 1.01, 0);
+    for (const y of [0.55, 0.85]) add(new THREE.TorusGeometry(r * 0.93, 0.03, 6, 24), MS(0x222222, .8, .4), 0, lo + h * y, 0).rotation.x = Math.PI / 2;
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const lg = B(0.12, h * 0.5, 0.12, 0x3a2a1a, a * r * 0.6, lo + h * 0.24, b * r * 0.6); lg.rotation.set(-b * 0.08, 0, a * 0.08); } return; }
+  if (/ac unit/.test(n)) { m.material = TX('roller', 0x9aa0a8, 1, 1); const r = Math.min(w, d) * 0.33;
+    add(new THREE.CircleGeometry(r, 20), MS(0x111111, .5, .6), 0, hi + 0.005, 0).rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 3; i++) { const bl = B(r * 1.8, 0.02, 0.1, MS(0x3a3a3a, .6, .5), 0, hi + 0.03, 0); bl.rotation.y = i * Math.PI / 3; }
+    add(new THREE.TorusGeometry(r, 0.025, 6, 20), MS(0x5a5e64, .8, .3), 0, hi + 0.02, 0).rotation.x = Math.PI / 2; return; }
+  if (/skylight/.test(n)) { m.material = hideMat; const fr = MS(0x3a3a3e, .7, .4), gl = MS(0x6a9ac0, .9, .05); gl.transparent = true; gl.opacity = 0.6; gl.emissive = new THREE.Color(0x10202a);
+    B(w, h * 0.6, d, fr, 0, lo + h * 0.3, 0); for (const e of [-1, 1]) { const pane = B(long ? w * 0.55 : w * .96, 0.04, long ? d * .96 : d * 0.55, gl, long ? e * w * 0.24 : 0, lo + h * 0.75, long ? 0 : e * d * 0.24); pane.rotation[long ? 'z' : 'x'] = e * (long ? -0.35 : 0.35); } return; }
+  if (/chimney/.test(n)) { m.material = TX('brick', 0xffffff, Math.max(1, L / 1.2), Math.max(1, h / 1.2)); B(w + 0.12, 0.12, d + 0.12, 0x3a3634, 0, hi + 0.06, 0);
+    for (const e of [-.2, .2]) C(Math.min(w, d) * 0.14, 0.3, 0x5a3a2a, e * w, hi + 0.25, 0, 10); return; }
+  if (/rail bumper/.test(n)) { m.material = hideMat; const fr = MS(0x2a2a2e, .6, .5); for (const e of [-1, 1]) { const [x, z] = ax(0, e * S * 0.35); B(0.18, h, 0.18, fr, x, 0, z); }
+    const [px, pz] = ax(L * 0.4, 0); B(long ? S * .9 : 0.12, h * 0.35, long ? 0.12 : S * .9, TX('stripes', 0xffffff, 2, 1), px, lo + h * 0.6, pz);
+    const br = B(long ? 0.15 : L, 0.15, long ? L : 0.15, fr, 0, lo + h * 0.3, 0); br.rotation[long ? 'x' : 'z'] = 0.4; return; }
+  if (/signal post/.test(n)) { m.material = hideMat; C(0.07, h, 0x2a2a2e, 0, 0, 0, 10); const head = B(0.32, 0.8, 0.22, 0x111114, 0, hi - 0.45, 0);
+    for (const [y, col] of [[0.2, 0xff2a20], [-0.05, 0xffb020], [-0.3, 0x30ff60]]) add(new THREE.CircleGeometry(0.08, 14), new THREE.MeshBasicMaterial({ color: col }), 0, hi - 0.45 + y, 0.115); return; }
+  if (/security gate|cashier cage/.test(n)) { if (/gate/.test(n)) m.material = hideMat; const bar = MS(0x2a2a2e, .8, .35), k = Math.max(4, Math.round(L / 0.18)), base = /cage/.test(n) ? hi : lo, hh = /cage/.test(n) ? 0.9 : h;
+    for (let i = 0; i <= k; i++) { const [x, z] = ax((i / k - .5) * L, 0); C(0.025, hh, bar, x, base + hh / 2, z, 6); }
+    for (const y of [0.05, 0.95]) B(long ? 0.06 : L, 0.06, long ? L : 0.06, bar, 0, base + hh * y, 0); return; }
+  if (/statue/.test(n)) { m.material = hideMat; const r = Math.min(w, d) / 2; B(w, h * 0.3, d, stone, 0, lo + h * 0.15, 0); B(w * 1.08, 0.08, d * 1.08, stone, 0, lo + h * 0.3, 0);
+    const fig = h * 0.66, y0 = lo + h * 0.34; add(new THREE.CylinderGeometry(r * 0.22, r * 0.4, fig * 0.62, 12), stone, 0, y0 + fig * 0.31, 0);
+    add(new THREE.SphereGeometry(r * 0.22, 14, 10), stone, 0, y0 + fig * 0.72, 0); add(new THREE.SphereGeometry(r * 0.17, 12, 10), stone, 0, y0 + fig * 0.88, 0);
+    for (const e of [-1, 1]) { const arm = C(r * 0.06, fig * 0.35, stone, e * r * 0.28, y0 + fig * 0.6, 0, 8); arm.rotation.z = e * 0.3; } return; }
+  if (/lion/.test(n)) { m.material = hideMat; B(w, h * 0.35, d, stone, 0, lo + h * 0.175, 0); const y0 = lo + h * 0.35, [hx, hz] = ax(L * 0.28, 0);
+    const bd = add(new THREE.SphereGeometry(1, 16, 12), stone, 0, y0 + h * 0.22, 0); bd.scale.set(long ? S * .35 : L * .4, h * 0.22, long ? L * .4 : S * .35);
+    add(new THREE.SphereGeometry(Math.min(w, d) * 0.26, 14, 12), stone, hx, y0 + h * 0.44, hz); const mane = add(new THREE.TorusGeometry(Math.min(w, d) * 0.22, Math.min(w, d) * 0.08, 8, 16), stone, hx * 0.9, y0 + h * 0.44, hz * 0.9); mane.rotation.y = long ? 0 : Math.PI / 2;
+    return; }
+  if (/piano/.test(n)) { m.material = hideMat; const gloss = new THREE.MeshPhongMaterial({ color: 0x0a0a0c, shininess: 120, specular: 0x666666 });
+    const sh = new THREE.Shape(); const W2 = w / 2, D2 = d / 2; sh.moveTo(-W2, -D2); sh.lineTo(W2, -D2); sh.lineTo(W2, D2 * 0.1); sh.quadraticCurveTo(W2 * 0.2, D2 * 0.2, -W2 * 0.2, D2); sh.lineTo(-W2, D2); sh.lineTo(-W2, -D2);
+    const bodyG = new THREE.ExtrudeGeometry(sh, { depth: h * 0.3, bevelEnabled: false }); bodyG.rotateX(-Math.PI / 2); const pb = add(bodyG, gloss, 0, lo + h * 0.55, 0);
+    const lid = add(new THREE.ShapeGeometry(sh), gloss, 0, lo + h * 0.85, 0); lid.rotation.x = -Math.PI / 2 + 0.0; lid.rotation.order = 'XZY'; lid.position.y += 0.02; lid.rotateOnAxis(new THREE.Vector3(1, 0, 0), 0); lid.scale.set(1, 1, 1);
+    const lidUp = new THREE.Group(); lidUp.position.set(-W2, lo + h * 0.86, 0); m.add(lidUp); lid.removeFromParent(); lid.position.set(W2, 0, 0); lidUp.add(lid); lidUp.rotation.x = 0; lidUp.rotation.z = 0; lidUp.rotation.y = 0; lidUp.rotateOnAxis(new THREE.Vector3(0, 0, 1), 0); lid.rotation.y = 0; lidUp.rotation.x = 0.55;
+    B(w * 0.95, 0.04, 0.2, 0xf0ece4, 0, lo + h * 0.6, -D2 - 0.06); B(w * 0.95, 0.06, 0.05, 0x111111, 0, lo + h * 0.63, -D2 - 0.02);
+    for (const [a, b] of [[-0.85, -0.8], [0.85, -0.8], [-0.4, 0.8]]) C(0.06, h * 0.55, gloss, a * W2, lo + h * 0.275, b * D2, 10); return; }
+  if (/gold bars/.test(n)) { m.material = hideMat; const gold = MS(0xd8a83a, 1, .25); let i = 0;
+    for (let y = 0; y < 3; y++) for (let a = 0; a < 3 - y; a++) for (let b = 0; b < 2; b++) { const bar = add(new THREE.CylinderGeometry(0.1, 0.14, 0.09, 4), gold, (a - (2 - y) / 2) * 0.32, lo + 0.05 + y * 0.09, (b - .5) * 0.2 * (1 + y * 0)); bar.rotation.y = Math.PI / 4; bar.scale.set(1.6, 1, 0.8); i++; } return; }
+  if (/fridge/.test(n)) { m.material = MS(0xe8e8e4, .3, .3); const [fx, fz] = ax(0, S / 2 + 0.01);
+    B(long ? 0.02 : L * .98, 0.02, long ? L * .98 : 0.02, 0x333333, long ? fx : 0, lo + h * 0.62, long ? 0 : fz);
+    for (const y of [0.78, 0.35]) B(long ? 0.05 : 0.04, h * 0.18, long ? 0.04 : 0.05, MS(0xc0c0c0, .9, .2), long ? fx + .02 : L * .38, lo + h * y, long ? L * .38 : fz + .02); return; }
+  if (/kitchen counter|prep counter|island/.test(n)) { m.material = [0, 1, 2, 3, 4, 5].map(i => i === 2 || i === 3 ? lam(0x2a2a2c) : texMat('cabinet', 0xffffff, Math.max(1, (i < 2 ? d : w) / 1.2), 1));
+    B(w + 0.06, 0.06, d + 0.06, MS(0x2a2a2e, .3, .2), 0, hi + 0.03, 0); B(w - 0.04, 0.1, d - 0.04, 0x0c0a0a, 0, lo + 0.05, 0);
+    if (/prep|island/.test(n)) for (let i = 0; i < 3; i++) C(0.08, 0.06, MS(0x8a8e94, .9, .3), (Math.random() - .5) * w * .6, hi + 0.09, (Math.random() - .5) * d * .5, 14); return; }
+  if (/bar counter|^bar$/.test(n)) { m.material = TX('planks', 0x9a5a3a, Math.max(1, L / 2), 1); B(w + 0.1, 0.07, d + 0.1, MS(0x3a1a10, .2, .25), 0, hi + 0.035, 0);
+    for (let i = 0; i < Math.round(L / 0.5); i++) { const [x, z] = ax(((i + .5) / Math.round(L / 0.5) - .5) * L * .9, (Math.random() - .5) * S * .4);
+      const bt = C(0.04, 0.24, new THREE.MeshStandardMaterial({ color: [0x2a5a2a, 0x6a3a10, 0xd8d0b0, 0x1a1a3a][i % 4], metalness: .1, roughness: .05, transparent: true, opacity: .85 }), x, hi + 0.19, z, 8); }
+    return; }
+  if (/barrier arm/.test(n)) { m.material = hideMat; const [x, z] = ax(-L / 2 + 0.2, 0); B(0.3, h, 0.3, MS(0xd8b020, .4, .5), x, 0, z);
+    const arm = new THREE.Group(); arm.position.set(x, hi - 0.1, z); m.add(arm); const a = new THREE.Mesh(new THREE.BoxGeometry(L * 0.95, 0.1, 0.1).translate(L * 0.47, 0, 0), TX('stripes', 0xffffff, 4, 1)); a.castShadow = true; arm.add(a);
+    arm.rotation.y = long ? -Math.PI / 2 : 0; arm.rotation.z = 0.5; if (long) { arm.rotation.order = 'YZX'; } return; }
+  if (/jazz stage/.test(n)) { m.material = [0, 1, 2, 3, 4, 5].map(i => i === 2 ? texMat('planks', 0xffffff, Math.max(1, w / 1.5), Math.max(1, d / 1.5)) : lam(0x1a0e08));
+    C(0.02, 1.5, MS(0x888888, .9, .3), 0, hi + 0.75, 0, 6); add(new THREE.SphereGeometry(0.05, 10, 8), MS(0x222222, .8, .3), 0, hi + 1.5, 0); return; }
+  if (/wardrobe/.test(n)) { m.material = TX('planks', 0xc08a5a, 1, Math.max(1, h)); B(w + 0.04, 0.05, d + 0.04, 0x2a1a0c, 0, hi + 0.025, 0); return; }
   if (/drum|barrel|keg/.test(n)) { m.material = hideMat; const r = Math.min(w, d) / 4.2, mat = new THREE.MeshLambertMaterial({ color: c, map: grimeTex, emissive: /explosive/.test(n) ? 0x401000 : 0 });
     for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const dx = ox * w / 4, dz = oz * d / 4; C(r, h, mat, dx, 0, dz); C(r * 1.03, 0.04, 0x222222, dx, h * 0.2, dz); C(r * 1.03, 0.04, 0x222222, dx, -h * 0.2, dz); } return; }
   if (/crate/.test(n)) { m.material = hideMat; const k = Math.max(1, Math.round(Math.min(w, d) / 1.1)), cw = w / k, cd = d / k;
@@ -434,6 +587,7 @@ function dressProp(m, name, w, d, h, c) {
     return; }
   if (/counter|island|bar|reception|front desk|cage|stage|range|stove|fridge|slot/.test(n)) { // solid furniture: a lighter top slab and a dark kick plate
     B(w + 0.06, 0.06, d + 0.06, /stage/.test(n) ? 0x6a4a2a : light, 0, h / 2 + 0.03, 0); B(w - 0.04, 0.1, d - 0.04, 0x0c0a0a, 0, lo + 0.05, 0);
+    if (/slot/.test(n)) m.material = MS(0x3a1a2a, .6, .35);
     if (/slot/.test(n)) for (let i = 0; i < Math.round(L / 1); i++) B(long ? 0.05 : .6, .4, long ? .6 : .05, new THREE.MeshBasicMaterial({ color: [0x40e0ff, 0xff40a0, 0xffd040][i % 3] }), long ? w / 2 + .01 : -L / 2 + .5 + i, .3, long ? -L / 2 + .5 + i : d / 2 + .01);
     return; }
   if (/dumpster/.test(n)) { B(w + .04, 0.06, d + .04, dark, 0, h / 2, 0); B(long ? w + .1 : .08, .08, long ? .08 : d + .1, 0x222222, 0, h * .3, 0); return; }
@@ -523,12 +677,12 @@ function buildLevel(n) {
     const horiz = z1 === z2, a0 = horiz ? x1 : z1, a1 = horiz ? x2 : z2, cuts = [a0, ...gaps.flat(), a1];
     for (let i = 0; i < cuts.length; i += 2) {
       const s = cuts[i], e = cuts[i+1]; if (e - s < 0.01) continue;
-      const mid = (s+e)/2, len = e - s, h = glass ? 2.4 : WALL_H, mat = glass ? glassMat : lam(wc || 0x6f6560);
+      const mid = (s+e)/2, len = e - s, h = glass ? 2.4 : WALL_H, mat = glass ? glassMat : wallMat(wc || 0x6f6560);
       const gm = breakable ? glassMat.clone() : mat;
       if (!glass) { if (horiz) { box(len+WT+0.05, 0.07, WT+0.05, 0x0b0a0d, mid, h+0.035, z1, level, false); box(len+WT, 0.14, WT+0.05, 0x241c18, mid, 0.07, z1, level, false); }
         else { box(WT+0.05, 0.07, len+WT+0.05, 0x0b0a0d, x1, h+0.035, mid, level, false); box(WT+0.05, 0.14, len+WT, 0x241c18, x1, 0.07, mid, level, false); } }
-      if (horiz) { const w = box(len+WT, h, WT, gm, mid, h/2, z1, level, !glass); colliders.push({ x1:s-WT/2, x2:e+WT/2, z1:z1-WT/2, z2:z1+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
-      else       { const w = box(WT, h, len+WT, gm, x1, h/2, mid, level, !glass); colliders.push({ x1:x1-WT/2, x2:x1+WT/2, z1:s-WT/2, z2:e+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
+      if (horiz) { const w = box(len+WT, h, WT, gm, mid, h/2, z1, level, !glass); if (!glass) worldUV(w.geometry, len+WT, h, WT, 1.6); colliders.push({ x1:s-WT/2, x2:e+WT/2, z1:z1-WT/2, z2:z1+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
+      else       { const w = box(WT, h, len+WT, gm, x1, h/2, mid, level, !glass); if (!glass) worldUV(w.geometry, WT, h, len+WT, 1.6); colliders.push({ x1:x1-WT/2, x2:x1+WT/2, z1:s-WT/2, z2:e+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
     }
     if (!glass) for (const [s,e] of gaps) { const mid = (s+e)/2;
       if (horiz) box(e-s, 0.02, 0.4, 0xb08a3a, mid, 0.02, z1, level, false); else box(0.4, 0.02, e-s, 0xb08a3a, x1, 0.02, mid, level, false); }
@@ -559,7 +713,8 @@ function buildLevel(n) {
   train = null;
   if (G.train) { const T = G.train; train = { off: 0, cars: [], warned: false };
     T.cars.forEach((len, i) => {
-      const mesh = box(len, T.h, T.width, i === 0 ? 0x1a1a1e : [0x5a2e22, 0x3b4a5a, 0x4a3a2a][i % 3], T.x1 - 200, T.h / 2, T.z, level);
+      const tc = i === 0 ? 0x1a1a1e : [0x5a2e22, 0x3b4a5a, 0x4a3a2a][i % 3], mesh = box(len, T.h, T.width, tc, T.x1 - 200, T.h / 2, T.z, level);
+      dressProp(mesh, i === 0 ? 'locomotive' : 'boxcar', len, T.width, T.h, tc);
       if (i === 0) { box(0.3, 0.4, 2.2, new THREE.MeshBasicMaterial({ color: 0xfff4d0 }), len / 2 + 0.1, 0.6 - T.h / 2 + 1, 0, mesh, false); }
       const col = { x1: 0, x2: 0, z1: T.z - T.width / 2, z2: T.z + T.width / 2, h: T.h, prop: mesh, name: 'Freight car', train: true, len, off: true };
       colliders.push(col); train.cars.push(col); });
