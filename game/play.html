@@ -157,6 +157,17 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 #vs .vscard { width: min(820px, 100%); }
 #vs .vsh { font: 400 18px var(--display); color: var(--amber); letter-spacing: .08em; margin: 6px 0 0; text-align: left; }
 #vs .seg.wrap { flex-wrap: wrap; }
+.vsfighters { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.vsfighters button { display: grid; gap: 4px; padding: 4px 4px 6px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; cursor: pointer; color: var(--paper); font: 600 13px var(--ui);
+  background: radial-gradient(ellipse at 50% 35%, #3a1420 0%, #0c080a 75%); min-height: 44px; }
+.vsfighters img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+.vsfighters button[aria-checked="true"] { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 18px rgba(255,42,160,.35); }
+.vsfighters button:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+.vshead { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: #2a1018; flex: none; }
+#vsMatches button { grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+#vsMatches button .vshead { width: 38px; height: 38px; grid-row: span 2; }
+#vsBoard li .who { display: flex; align-items: center; gap: 6px; }
+#vsBoard li .vshead { width: 18px; height: 18px; }
 .vsnick { display: flex; align-items: center; gap: 10px; justify-content: center; font: 600 14px var(--ui); color: var(--dim); }
 .vsnick input { font: 500 16px var(--ui); color: var(--paper); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); border-radius: 4px; padding: 8px 10px; width: 12em; }
 #vsMatches:empty::before { content: "No open matches yet. Host one, or ask a friend to."; color: var(--dim); font: 500 14px var(--ui); }
@@ -283,7 +294,8 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <h2>VS Mode</h2>
     <p class="brief" id="vsStatus">Connecting…</p>
     <label class="vsnick" for="vsNick">Your name <input id="vsNick" maxlength="14" autocomplete="off" spellcheck="false"></label>
-    <div class="optrow">Fighter<div class="seg wrap" role="radiogroup" aria-label="Fighter" id="vsSkin"></div></div>
+    <h3 class="vsh">Fighter</h3>
+    <div class="vsfighters" role="radiogroup" aria-label="Fighter" id="vsSkin"></div>
     <h3 class="vsh">Open matches</h3>
     <div class="tlist" id="vsMatches"></div>
     <h3 class="vsh">Host a match</h3>
@@ -2694,7 +2706,7 @@ $('theatreAll').addEventListener('click', () => theatreRun(window.CUT_THEATRE ||
 // Each player shares one presence object (~30/s): position, aim, health, recent shots, and running totals of the damage
 // they've dealt to each opponent and who killed them. The shooter decides hits; the victim reads the totals and takes the
 // difference, so a dropped update never loses a hit. Matches live in named rooms "vs-<code>"; the lobby lists open ones.
-const VS_SKINS = [['vs_ash', 'Ash'], ['vs_danny', 'Danny'], ['kane', 'Kane'], ['brutus', 'Brutus'], ['twin', 'Rook'], ['vane', 'Vane'], ['pistol', 'Pistol thug'], ['uzi', 'Uzi goon'], ['shotgun', 'Enforcer'], ['rifle', 'Rifle merc']];
+const VS_SKINS = [['vs_ash', 'Ash'], ['vs_danny', 'Danny'], ['kane', 'Kane'], ['brutus', 'Brutus'], ['twin', 'Wren'], ['vane', 'Vane'], ['pistol', 'Pistol thug'], ['uzi', 'Uzi goon'], ['shotgun', 'Enforcer'], ['rifle', 'Rifle merc']];
 const VS_KILLS = [5, 10, 15, 20];
 const VS = { on: false, room: null, roomTried: false, lobby: null, match: null, code: '', host: false, cfg: null, round: 0, me: '', av: {}, self: null, seq: 0, shots: [], dm: {}, kl: {}, deaths: 0,
   seenDm: {}, seenShot: {}, seenKl: {}, lastBy: null, lastByT: 0, deadT: 0, sendT: 0, boardT: 0, lobbyT: 0, over: false, solo: false, level: 1, kills: 10, unsub: [] };
@@ -2707,6 +2719,17 @@ function vsGetRoom() {
   if (!vsRoomP) vsRoomP = (window.claude && typeof window.claude.use === 'function' ? Promise.resolve(window.claude.use('room')) : Promise.resolve(null)).catch(() => null);
   return vsRoomP;
 }
+const vsHeadSrc = k => 'portraits/' + (VS_SKINS.some(s => s[0] === k) ? k : 'pistol') + '-head.webp';
+function vsHeadImg(k) { const i = document.createElement('img'); i.className = 'vshead'; i.alt = ''; i.src = vsHeadSrc(k); return i; }
+function vsFighters() {
+  const box_ = $('vsSkin'); box_.innerHTML = '';
+  for (const [k, label] of VS_SKINS) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === VS.skin));
+    const im = document.createElement('img'); im.src = 'portraits/' + k + '-full.webp'; im.alt = ''; im.loading = 'lazy'; const nm = document.createElement('span'); nm.textContent = label; b.append(im, nm);
+    b.addEventListener('click', () => { VS.skin = k; try { localStorage.setItem('ab_skin', k); } catch (e) {} vsFighters(); }); box_.appendChild(b); }
+}
+// the HUD's round portrait shows your fighter in VS
+function vsDrawPortrait() { const im = new Image(); im.onload = () => { if (!VS.on) return; const c = $('portrait'), g = c.getContext('2d'), W = c.width; g.clearRect(0, 0, W, W);
+  const bg = g.createRadialGradient(W / 2, W / 2, 4, W / 2, W / 2, W / 2); bg.addColorStop(0, '#3a1418'); bg.addColorStop(1, '#0c080a'); g.fillStyle = bg; g.fillRect(0, 0, W, W); g.drawImage(im, 0, 0, W, W); }; im.src = vsHeadSrc(VS.skin); }
 function vsSeg(id, items, cur, pick) {
   const box_ = $(id); box_.innerHTML = '';
   for (const [k, label] of items) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === cur)); b.textContent = label;
@@ -2714,7 +2737,7 @@ function vsSeg(id, items, cur, pick) {
 }
 async function vsOpen() {
   state = 'title'; show('vs'); $('vsNick').value = VS.nick || '';
-  vsSeg('vsSkin', VS_SKINS, VS.skin, k => { VS.skin = k; try { localStorage.setItem('ab_skin', k); } catch (e) {} });
+  vsFighters();
   vsSeg('vsLevel', Object.keys(MISSIONS).map(Number).sort().map(n => [n, n + '. ' + MISSIONS[n].game.title]), VS.level, k => { VS.level = k; try { localStorage.setItem('ab_vslevel', k); } catch (e) {} });
   vsSeg('vsKills', VS_KILLS.map(k => [k, k + ' kills']), VS.kills, k => { VS.kills = k; });
   $('vsStatus').textContent = 'Connecting…'; $('vsHost').disabled = true;
@@ -2731,8 +2754,8 @@ function vsRenderMatches() {
   $('vsStatus').textContent = people > 1 ? `${people} people have the game open right now. Host a match, or join one below.` : 'You\'re the only one here right now. Host a match and tell your friends to open VS Mode.';
   for (const p of peers) { const v = p.presence && p.presence.vs; if (!v || !v.c || p.sameTab) continue;
     const m = MISSIONS[v.m] ? MISSIONS[v.m].game.title : 'Level ' + v.m, b = document.createElement('button'); b.type = 'button';
-    const sm = document.createElement('small'); sm.textContent = `${String(v.host || 'Someone').slice(0, 14)}'s match · ${v.n || 1}/8 · first to ${v.kt}`; b.appendChild(sm);
-    b.appendChild(document.createTextNode(m)); b.addEventListener('click', () => vsJoin(String(v.c))); list.appendChild(b); }
+    const sm = document.createElement('small'); sm.textContent = `${String(v.host || 'Someone').slice(0, 14)}'s match · ${v.n || 1}/8 · first to ${v.kt}`; b.appendChild(vsHeadImg(v.s)); b.appendChild(sm);
+    const tt = document.createElement('span'); tt.textContent = m; b.appendChild(tt); b.addEventListener('click', () => vsJoin(String(v.c))); list.appendChild(b); }
 }
 function vsSaveNick() { VS.nick = $('vsNick').value.replace(/[^\w .'-]/g, '').slice(0, 14).trim(); try { localStorage.setItem('ab_nick', VS.nick); } catch (e) {} }
 async function vsHost() {
@@ -2753,7 +2776,7 @@ async function vsEnter(code, cfg) {
 function vsBegin(cfg) {
   VS.cfg = { m: cfg.m, kt: cfg.kt, round: cfg.round }; VS.round = cfg.round; VS.over = false;
   buildLevel(cfg.m); vsSetupLevel(); state = 'play'; show(null); last = performance.now();
-  if (VS.room && VS.host && VS.match) VS.room.presence({ vs: { c: VS.code, m: cfg.m, kt: cfg.kt, n: 1, host: vsName() } }).catch(() => {});
+  if (VS.room && VS.host && VS.match) VS.room.presence({ vs: { c: VS.code, m: cfg.m, kt: cfg.kt, n: 1, host: vsName(), s: VS.skin } }).catch(() => {});
   toast(VS.solo ? 'PRACTICE' : 'FIRST TO ' + cfg.kt + ' KILLS'); vsSpawn(true);
 }
 function vsResetRound() { VS.dm = {}; VS.kl = {}; VS.deaths = 0; VS.seenDm = {}; VS.seenKl = {}; VS.over = false; $('vsMsg').hidden = true; }
@@ -2766,7 +2789,7 @@ function vsSetupLevel() {
   pickups = pickups.filter(p => { if (p.kind === 'health' || p.kind === 'ammo' || p.kind === 'flak') return true; scene.remove(p.mesh); return false; });
   P.inv_ = { pistols: { mag: 32, reserve: Infinity } }; for (const w of ['uzis', 'shotgun', 'rifle']) P.inv_[w] = { mag: WEAPONS[w].mag, reserve: WEAPONS[w].mag * 3 };
   equip('pistols', true); updateWeaponHud();
-  $('bossbar').hidden = true; $('timer').textContent = ''; $('heroName').textContent = vsName().toUpperCase(); setObjective(VS.solo ? 'Practice: explore the level' : 'First to ' + VS.cfg.kt + ' kills');
+  $('bossbar').hidden = true; $('timer').textContent = ''; $('heroName').textContent = vsName().toUpperCase(); vsDrawPortrait(); setObjective(VS.solo ? 'Practice: explore the level' : 'First to ' + VS.cfg.kt + ' kills');
   for (const id of ['bBT', 'bDead', 'bSwap', 'switchBtn', 'foes', 'focusBar']) if ($(id)) $(id).style.display = 'none'; $('restartBtn').style.display = 'none';
   $('vsBoard').hidden = VS.solo;
   // your own fighter: Ash uses his full model; any other fighter rides on Ash's invisible logic body
@@ -2875,17 +2898,17 @@ function vsUpdate(rdt) {
   // host left: the earliest-labelled player takes over (settings and rematches)
   if (!VS.host && !peers.some(p => !p.sameTab && p.presence && p.presence.cfg)) { const ids = [VS.me, ...live].filter(Boolean).sort(); if (ids[0] === VS.me) { VS.host = true; toast('YOU ARE NOW THE HOST'); } }
   vsScore(peers); vsSend(false);
-  if (VS.host && VS.room && (VS.lobbyT -= rdt) <= 0) { VS.lobbyT = 2; VS.room.presence({ vs: VS.over ? null : { c: VS.code, m: VS.cfg.m, kt: VS.cfg.kt, n: live.size + 1, host: vsName() } }).catch(() => {}); }
+  if (VS.host && VS.room && (VS.lobbyT -= rdt) <= 0) { VS.lobbyT = 2; VS.room.presence({ vs: VS.over ? null : { c: VS.code, m: VS.cfg.m, kt: VS.cfg.kt, n: live.size + 1, host: vsName(), s: VS.skin } }).catch(() => {}); }
 }
 function vsScore(peers) {
   // kills of X = how many times each player says X killed them
-  const rows = [{ id: VS.me, n: vsName(), kl: VS.kl, d: VS.deaths, me: true }];
-  for (const p of peers) { if (p.sameTab || !VS.av[p.peer]) continue; const pr = p.presence || {}; rows.push({ id: p.peer, n: String(pr.n || 'Player').slice(0, 14), kl: pr.r === VS.round && pr.kl && typeof pr.kl === 'object' ? pr.kl : {}, d: pr.r === VS.round ? +pr.d || 0 : 0 }); }
+  const rows = [{ id: VS.me, n: vsName(), s: VS.skin, kl: VS.kl, d: VS.deaths, me: true }];
+  for (const p of peers) { if (p.sameTab || !VS.av[p.peer]) continue; const pr = p.presence || {}; rows.push({ id: p.peer, n: String(pr.n || 'Player').slice(0, 14), s: pr.s, kl: pr.r === VS.round && pr.kl && typeof pr.kl === 'object' ? pr.kl : {}, d: pr.r === VS.round ? +pr.d || 0 : 0 }); }
   for (const r of rows) r.k = rows.reduce((a, v) => a + (+v.kl[r.id] || 0), 0);
   for (const v of rows) for (const [k, c] of Object.entries(v.kl)) { const key = v.id + '>' + k, was = VS.seenKl[key] ?? c; if (c > was) { const kr = rows.find(r => r.id === k); toast((kr ? kr.n : 'Someone').toUpperCase() + ' ✕ ' + v.n.toUpperCase()); } VS.seenKl[key] = c; }
   const now = performance.now(); if (now - VS.boardT > 250) { VS.boardT = now; const b = $('vsBoard'); b.innerHTML = '';
     const hd = document.createElement('li'); hd.className = 'head'; hd.innerHTML = '<span>First to ' + VS.cfg.kt + '</span><span>K / D</span>'; b.appendChild(hd);
-    for (const r of rows.slice().sort((a, c) => c.k - a.k)) { const li = document.createElement('li'); if (r.me) li.className = 'me'; const a = document.createElement('span'), c = document.createElement('span'); a.textContent = r.n; c.textContent = r.k + ' / ' + r.d; li.append(a, c); b.appendChild(li); } }
+    for (const r of rows.slice().sort((a, c) => c.k - a.k)) { const li = document.createElement('li'); if (r.me) li.className = 'me'; const a = document.createElement('span'), nm = document.createElement('span'), c = document.createElement('span'); a.className = 'who'; nm.textContent = r.n; a.append(vsHeadImg(r.s), nm); c.textContent = r.k + ' / ' + r.d; li.append(a, c); b.appendChild(li); } }
   const win = rows.find(r => r.k >= VS.cfg.kt);
   if (win && !VS.over) { VS.over = true; state = 'vsover'; const top = rows.slice().sort((a, c) => c.k - a.k).map((r, i) => `${i + 1}. ${r.n}  ${r.k}`).join('\n');
     vsMsg(win.me ? 'YOU WIN' : win.n.toUpperCase() + ' WINS', top, VS.host ? [['Rematch', vsRematch], ['Leave', vsLeave, true]] : [['Leave', vsLeave, true]]); if (!VS.host) $('vsMsgSmall').textContent += '\n\nWaiting for the host to start a rematch…'; }
@@ -2895,7 +2918,7 @@ function vsLeave() {
   if (VS.match) { VS.match.leave().catch(() => {}); VS.match = null; } if (VS.room && VS.host) VS.room.presence({ vs: null }).catch(() => {});
   for (const k of Object.keys(VS.av)) { VS.av[k].m.root.removeFromParent(); } VS.av = {}; enemies = enemies.filter(e => !e.remote);
   if (VS.self) { VS.self.m.root.removeFromParent(); VS.self = null; }
-  VS.on = false; VS.host = false; VS.cfg = null; VS.solo = false; $('vsMsg').hidden = true; $('vsBoard').hidden = true; ashModel.root.visible = true;
+  VS.on = false; VS.host = false; VS.cfg = null; VS.solo = false; drawPortrait(false); $('vsMsg').hidden = true; $('vsBoard').hidden = true; ashModel.root.visible = true;
   for (const id of ['bBT', 'bDead', 'bSwap', 'switchBtn', 'foes', 'focusBar']) if ($(id)) $(id).style.display = ''; $('restartBtn').style.display = '';
   vsOpen();
 }

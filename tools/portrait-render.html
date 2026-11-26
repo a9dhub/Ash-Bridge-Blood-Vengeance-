@@ -1,0 +1,34 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); R.setPixelRatio(1); R.outputEncoding = THREE.sRGBEncoding;
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; document.body.appendChild(R.domElement);
+window.shoot = async (file, clipNames, mode, w, h, turn = 0) => {
+  const j = await (await fetch('/models/' + file + '.json')).json(), bin = atob(j.data), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const g = await new Promise((ok, no) => new GLTFLoader().parse(buf.buffer, '', ok, no));
+  const scene = new THREE.Scene(), root = g.scene; scene.add(root);
+  root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) o.material.roughness = Math.max(0.5, o.material.roughness ?? 0.6); } });
+  // pose: the named clip on its feet-together frame
+  const clip = clipNames.map(n => g.animations.find(c => c.name === n)).find(Boolean) || g.animations[0];
+  if (clip) { const mx = new THREE.AnimationMixer(root), a = mx.clipAction(clip); a.play(); let L, Rf; root.traverse(o => { if (o.isBone && /LeftFoot$/.test(o.name)) L = o; if (o.isBone && /RightFoot$/.test(o.name)) Rf = o; });
+    let best = 0, bd = 1e9; for (let i = 0; i < 24; i++) { const t = clip.duration * i / 24; mx.setTime(t); root.updateMatrixWorld(true); const d = L && Rf ? L.getWorldPosition(new THREE.Vector3()).distanceTo(Rf.getWorldPosition(new THREE.Vector3())) : 0; if (d < bd) { bd = d; best = t; } }
+    mx.setTime(best); }
+  root.rotation.y = turn; root.updateMatrixWorld(true);
+  // keep the root motion from sliding the model off-centre
+  const box = new THREE.Box3(); root.traverse(o => { if (o.isBone) box.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });
+  const c = box.getCenter(new THREE.Vector3()); root.position.x -= c.x; root.position.z -= c.z; root.updateMatrixWorld(true);
+  let head = null; root.traverse(o => { if (!head && o.isBone && /Head$/.test(o.name)) head = o; });
+  const hp = head ? head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, box.max.y, 0), top = hp.y + 0.2;
+  scene.add(new THREE.HemisphereLight(0x8890b0, 0x1a0c10, 0.9));
+  const key = new THREE.DirectionalLight(0xffd2a0, 2.4); key.position.set(1.6, 3, 2.6); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xff3aa8, 2.2); rim.position.set(-2.4, 2.2, -2.2); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0x6a8aff, 0.6); fill.position.set(-2, 1, 2); scene.add(fill);
+  R.setSize(w, h); const cam = new THREE.PerspectiveCamera(mode === 'head' ? 24 : 26, w / h, 0.05, 50), yaw = 0.42;
+  if (mode === 'head') { const tgt = new THREE.Vector3(0, hp.y + 0.02, 0), d = 1.15; cam.position.set(Math.sin(yaw) * d, hp.y + 0.1, Math.cos(yaw) * d); cam.lookAt(tgt); }
+  else { const H = top, d = H / (2 * Math.tan(13 * Math.PI / 180)) * 1.08; cam.position.set(Math.sin(yaw) * d, H * 0.55, Math.cos(yaw) * d); cam.lookAt(0, H * 0.5, 0); }
+  R.render(scene, cam); return R.domElement.toDataURL('image/png');
+};
+window.ready = true;
+</script></body></html>
