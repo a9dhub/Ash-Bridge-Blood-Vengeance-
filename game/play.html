@@ -281,7 +281,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <label class="slider" for="volMaster">Master volume <input type="range" id="volMaster" min="0" max="100"></label>
     <label class="slider" for="volMusic">Music <input type="range" id="volMusic" min="0" max="100"></label>
     <label class="slider" for="volSfx">Sound effects <input type="range" id="volSfx" min="0" max="100"></label>
-    <label class="slider" for="volVoice">Voices <input type="range" id="volVoice" min="0" max="100"></label>
+    <label class="slider" for="volVoice" id="volVoiceRow">Voices <input type="range" id="volVoice" min="0" max="100"></label>
     <label class="slider" for="volAmb">Rain sound <input type="range" id="volAmb" min="0" max="100"></label>
     <label class="slider" for="ctlSize">Touch control size <input type="range" id="ctlSize" min="80" max="135"></label>
     <label class="opt" id="unlockRow"><input type="checkbox" id="optUnlock"> Unlock all missions</label>
@@ -1564,7 +1564,7 @@ function voiceVol() { return Math.max(0, Math.min(1, (SET.master / 100) * ((SET.
 function stopVoice() { VO.queue = []; VO.busy = false; if (VO.audio) { VO.audio.pause(); VO.audio = null; } if (window.speechSynthesis) speechSynthesis.cancel(); }
 // say([[who, text], ...]): interrupts whatever is playing, then speaks the lines in order
 function say(lines) {
-  stopVoice(); if (voiceVol() <= 0) return;
+  stopVoice(); if (!window.VOICES_ON || voiceVol() <= 0) return;
   VO.queue = lines.map(([w, t]) => [voiceWho(w), voiceClean(t)]).filter(([, t]) => /[a-z0-9]/i.test(t)); sayNext();
 }
 function sayNext() {
@@ -2763,6 +2763,7 @@ function applySettings() {
   if (audio.master) { audio.master.gain.value = SET.master / 100; audio.music.gain.value = SET.music / 100 * 0.5; audio.sfx.gain.value = SET.sfx / 100; }
 }
 for (const [id, key] of [['volMaster', 'master'], ['volMusic', 'music'], ['volSfx', 'sfx'], ['volVoice', 'voice'], ['volAmb', 'amb'], ['ctlSize', 'cs']]) $(id).addEventListener('input', e => { SET[key] = +e.target.value; saveSettings(); applySettings(); });
+$('volVoiceRow').style.display = window.VOICES_ON ? '' : 'none';   // voices are off for now (missions/voices.js)
 $('optUnlock').addEventListener('change', e => { SET.unlockAll = e.target.checked; saveSettings(); renderMissionList(); });
 function openSettings(from) { settingsFrom = from; renderSettings(); renderFireModes(); show('settings'); }
 $('setBtn').addEventListener('click', () => openSettings('title'));

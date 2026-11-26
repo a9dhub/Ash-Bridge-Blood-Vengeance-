@@ -2,6 +2,8 @@
 // Every spoken line has an id (see art/VOICE_SCRIPT.md). If game/voices/<id>.mp3 exists and its id is listed in VOICE_FILES,
 // that recording plays. Otherwise the line is read by the device's built-in text-to-speech, using the settings below.
 //   g: 'm' / 'f' voice;  pitch 0..2 (1 = normal);  rate 0.5..2 (1 = normal);  lang: preferred accent ('en-GB', 'en-US')
+// Voices are switched off for now. Set this to true to bring back narration and character voices.
+window.VOICES_ON = false;
 window.VOICE_CAST = {
   NARRATOR: { g: 'm', pitch: 0.8, rate: 0.9, lang: 'en-US' },
   ASH:      { g: 'm', pitch: 0.7, rate: 0.93, lang: 'en-US' },
