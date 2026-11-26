@@ -23,6 +23,8 @@
 
 | `danny.glb` (+ `.json`) | Danny Bridge (M4 companion; playable in M6–M7) | Meshy AI "AOD Sentinel" + Mixamo, empty hands | 14.8k vertices. Clips: Walking, Running, Shot_and_Blown_Back (played when you die as Danny). Uses the same brother code as Ash (`setupBrotherGLB`): speed-blended walk/run, legs follow movement, procedural aim. Pistol on the right hand, shown once Ash gives it to him. 11.8 MB → 1.6 MB. |
 
+| `sarah.glb` (+ `.json`) | Sarah Bridge, Ash's wife (Mission 1) | Meshy AI "Outstretched Elegance" + Mixamo | 14.2k vertices. Shown lying wounded: the last frame of Fall_Dead_from_Abdominal_Injury (`STORY_MODELS`). 10 MB → 1.4 MB. |
+
 All looping clips have their sideways root motion removed (`inPlace`), so animations can't slide a character away from where the game puts him.
 
 **Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.

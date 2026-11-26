@@ -1004,7 +1004,7 @@ function setupLevel(full) {
     if (/wife/i.test(name)) { n.body.rotation.x = -Math.PI/2; n.body.position.set(0, 0.25, -0.9); }
     else if (/daughter/i.test(name)) n.root.scale.setScalar(0.62);
     else { n.root.scale.set(1, .82, 1); n.root.rotation.y = Math.PI; }
-    npcs.push(n);
+    npcs.push(n); attachStoryGLB(n);
   }
   const danny = npcs.find(n => n.buddy); if (danny && flags.danny) danny.root.position.set(checkpoint.x + 1, 0, checkpoint.z + 1);
   standoff = null; $('standoff').hidden = true;
@@ -2538,6 +2538,23 @@ function updateEnemyGLBs(dt) {
     G2.root.rotation.x = -0.22 * ((e.hitT || 0) / 0.16) - (e.stun > 0 ? 0.25 : 0);   // flinch / stagger
   }
 }
+// ---------- STORY CHARACTERS: Sarah (wounded on the floor in Mission 1)
+const STORY_MODELS = [{ match: /wife/i, file: 'sarah', scale: 1.08, pose: 'Fall_Dead_from_Abdominal_Injury', atEnd: true }];
+const storyModels = {};
+function loadStoryModels() {
+  for (const cfg of STORY_MODELS) fetchGLB(cfg.file, g => {
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    storyModels[cfg.file] = { cfg, scene: g.scene, clip: g.animations.find(c => c.name === cfg.pose) || g.animations[0] };
+    for (const n of npcs) attachStoryGLB(n);
+  }, e => console.warn('Story model not loaded', cfg.file, e));
+}
+function attachStoryGLB(n) {
+  if (n.glb || n.model) return; const cfg = STORY_MODELS.find(c => c.match.test(n.name)); const M = cfg && storyModels[cfg.file]; if (!M) return;
+  const root = window.SkeletonUtils.clone(M.scene); root.scale.setScalar(cfg.scale);
+  const mixer = new THREE.AnimationMixer(root);
+  if (M.clip) { const a = mixer.clipAction(M.clip); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); mixer.setTime(cfg.atEnd ? M.clip.duration - 0.01 : 0); }
+  n.body.visible = false; n.root.add(root); n.glb = { root, mixer };
+}
 function loadAshModel() {
   if (!window.GLTFLoader) return;
   const ok = g => { try { setupAshGLB(g); } catch (e) { console.warn('Ash model setup failed, keeping the simple figure', e); } };
@@ -2623,7 +2640,7 @@ function boot() {
   P.x = 0; P.z = 0; camPos.set(0, 22, 8);
   renderMissionList(); show('title');
   requestAnimationFrame(frame);
-  loadAshModel(); loadEnemyModels();
+  loadAshModel(); loadEnemyModels(); loadStoryModels();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
 window.__game = { closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
