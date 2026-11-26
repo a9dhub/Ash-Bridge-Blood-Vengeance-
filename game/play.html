@@ -164,6 +164,26 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .opt { font: 600 15px var(--ui); color: var(--dim); display: flex; gap: 8px; justify-content: center; align-items: center; }
 .opt input { width: 18px; height: 18px; accent-color: var(--neon); }
+#cine, #comic { position: fixed; inset: 0; z-index: 5; }
+#cine { pointer-events: auto; cursor: pointer; }
+#cine .bar { position: absolute; left: 0; right: 0; height: 11vh; background: #000; transition: transform .5s; }
+#cine .bar.top { top: 0; } #cine .bar.bot { bottom: 0; }
+#cine .cap, #comic .cap { position: absolute; left: 50%; bottom: calc(13vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(760px, 88vw); text-align: center;
+  font: 500 clamp(16px, 2.6vw, 22px)/1.4 var(--ui); color: var(--paper); text-shadow: 0 2px 10px #000; }
+#cine .cap b, #comic .cap b { display: block; font: 400 clamp(15px, 2vw, 19px) var(--display); color: var(--amber); letter-spacing: .08em; margin-bottom: 2px; }
+.skip { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); pointer-events: auto; font: 700 13px var(--ui); letter-spacing: .16em;
+  color: var(--paper); background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.3); border-radius: 18px; padding: 8px 14px; cursor: pointer; }
+#comic { background: #050306; cursor: pointer; display: grid; place-items: center; }
+#comic .frame { position: absolute; inset: 0; overflow: hidden; }
+#comic img { width: 100%; height: 100%; object-fit: cover; transform-origin: center; opacity: 0; transition: opacity .6s; }
+#comic img.on { opacity: 1; }
+#comic .card { position: absolute; inset: 0; width: auto; max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; display: grid; white-space: pre-line; place-items: center; padding: 10vh 8vw; text-align: center; opacity: 0; transition: opacity .6s;
+  background: radial-gradient(ellipse at 50% 40%, #2a0d16 0%, #0a0508 70%); font: 400 clamp(26px, 5vw, 52px)/1.15 var(--display); color: var(--paper); text-shadow: 0 0 28px var(--cap); }
+#comic .card.on { opacity: 1; }
+#comic::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.75) 100%); }
+#comic .cap, #comic .hint, #comic .skip { z-index: 2; }
+#comic .cap { bottom: calc(9vh + env(safe-area-inset-bottom, 0px)); }
+#comic .hint { position: absolute; bottom: calc(3vh + env(safe-area-inset-bottom, 0px)); font: 600 12px var(--ui); letter-spacing: .24em; color: var(--dim); }
 #dialog { place-items: end center; background: linear-gradient(transparent 35%, rgba(6,3,10,.92)); backdrop-filter: none; cursor: pointer; }
 #dialog .card { gap: 8px; padding-bottom: 6vh; }
 #dlgWho { font: 400 20px var(--display); color: var(--amber); letter-spacing: .08em; }
@@ -277,6 +297,8 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <div class="row"><button class="btn" id="retryBtn">Retry from checkpoint</button><button class="btn ghost" id="deadMenuBtn">Missions</button></div>
   </div>
 </div>
+<div id="cine" hidden><div class="bar top"></div><div class="bar bot"></div><div class="cap"><b id="cineWho"></b><span id="cineText"></span></div><button class="skip" id="cineSkip">SKIP ›</button></div>
+<div id="comic" hidden><div class="frame"><img id="comicImg" alt=""><div class="card" id="comicCard"></div></div><div class="cap"><b id="comicWho"></b><span id="comicText"></span></div><div class="hint">TAP TO CONTINUE</div><button class="skip" id="comicSkip">SKIP ›</button></div>
 <div class="screen" id="dialog" hidden>
   <div class="card"><div id="dlgWho"></div><div id="dlgLine"></div><div class="row" id="dlgChoices" hidden></div><div id="dlgNext">TAP TO CONTINUE</div></div>
 </div>
@@ -305,6 +327,7 @@ window.THREE = THREE; window.GLTFLoader = GLTFLoader; window.SkeletonUtils = Ske
 <script src="missions/mission05.js"></script>
 <script src="missions/mission06.js"></script>
 <script src="missions/mission07.js"></script>
+<script src="missions/cutscenes.js"></script>
 <script type="module">
 (function () {
 'use strict';
@@ -1020,6 +1043,7 @@ function setupLevel(full) {
 const keys = {}; const mouse = { x: 0, y: 0, down: false, used: false };
 const stickL = { id: null, ox: 0, oy: 0, vx: 0, vy: 0, el: $('stickL') }, stickR = { id: null, ox: 0, oy: 0, vx: 0, vy: 0, el: $('stickR') };
 addEventListener('keydown', e => {
+  if (state === 'cutscene') { if (e.code === 'Escape') cutAdvance(true); else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutAdvance(false); } return; }
   keys[e.code] = true;
   if (state === 'play') {
     if (standoff && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF')) { e.preventDefault(); resolveStandoff(); return; }
@@ -1359,6 +1383,7 @@ function checkZones() {
     zoneSeen.add(z); setObjective(obj); subtitle(sub);
     if (!(G.quietZones || []).includes(z)) activateZone(z);
     if (z > checkpoint.zone) checkpoint = { zone: z, x: P.x, z: P.z };
+    if (G.cutZone && G.cutZone[z] && state === 'play') { const zz = z; setTimeout(() => { if (state === 'play') { const bb = enemies.find(e => e.kind && e.kind !== 'kane_scripted' && e.zone === zz && e.alive); if (bb) bossRef = bb; playCut(G.cutZone[zz], resumePlay); } }, 350); }
     const boss = enemies.find(e => e.kind && e.kind !== 'kane_scripted' && e.zone === z && e.alive);
     if (boss) { bossRef = boss; bossList = enemies.filter(e => e.kind && e.kind !== 'kane_scripted' && e.zone === z && e.alive);
       $('bossName').textContent = bossList.length > 1 && G.bossBarName ? G.bossBarName : boss.bname; $('bossbar').hidden = false; }
@@ -1414,7 +1439,74 @@ function updateFollower(rdt) {
   }
 }
 // ---------- mid-mission scene (dialogue, then back to play)
+// ================================================================== CUTSCENES
+// In-engine: the game camera leaves the top-down view for scripted shots (letterbox, captions). Comic: full-screen story stills with slow pans.
+let cut = null, cutCam = null;
+function anchorOf(name) {
+  if (name === 'ash' || !name) return { x: P.x, y: 0, z: P.z };
+  if (name === 'boss') { const e = bossRef || enemies.find(e => e.kind && e.kind !== 'kane_scripted' && !e.hidden) || enemies.find(e => e.kind); return e ? { x: e.x, y: e.y || 0, z: e.z } : anchorOf('ash'); }
+  if (name === 'lastBoss') { const e = enemies.find(e => e.id === flags.lastBoss) || enemies.find(e => e.kind); return e ? { x: e.x, y: e.y || 0, z: e.z } : anchorOf('ash'); }
+  if (name === 'heli') { const e = enemies.find(e => e.flying && e.alive); return e ? { x: e.x, y: e.y, z: e.z } : anchorOf('boss'); }
+  const n = npcs.find(n => new RegExp(name, 'i').test(n.name)); if (n) { const q = n.root.position; return { x: q.x, y: 0, z: q.z }; }
+  return anchorOf('ash');
+}
+function shotCam(sh, k) { // returns [camPos, lookAt] for shot progress k (0..1), eased
+  const e = k * k * (3 - 2 * k), A = sh._a, ash = sh._ash, base = Math.atan2(ash.x - A.x, ash.z - A.z);
+  if (sh.type === 'ots') { const B = A, F = ash, dx = B.x - F.x, dz = B.z - F.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, side = sh.side || 1, back = 2.4 - (sh.push || 0.8) * e;
+    return [new THREE.Vector3(F.x - ux * back + uz * 0.8 * side, 1.9, F.z - uz * back - ux * 0.8 * side), new THREE.Vector3(B.x, (B.y || 0) + (sh.look || 1.3), B.z)]; }
+  const a = base + (sh.a0 ?? 0) + ((sh.a1 ?? sh.a0 ?? 0) - (sh.a0 ?? 0)) * e, r = (sh.r0 ?? sh.r ?? 3) + ((sh.r1 ?? sh.r ?? 3) - (sh.r0 ?? sh.r ?? 3)) * e, h = (sh.h0 ?? 1.4) + ((sh.h1 ?? sh.h0 ?? 1.4) - (sh.h0 ?? 1.4)) * e;
+  return [new THREE.Vector3(A.x + Math.sin(a) * r, A.y + h, A.z + Math.cos(a) * r), new THREE.Vector3(A.x, A.y + (sh.look ?? 1.2), A.z)];
+}
+function playCut(shots, done) {
+  if (!shots || !shots.length) { done && done(); return; }
+  cut = { kind: 'cine', shots, i: -1, t: 0, done, prev: state }; state = 'cutscene'; show('cine'); P.vx = P.vz = 0; nextShot();
+}
+function nextShot() {
+  if (!cut) return; cut.i++; cut.t = 0;
+  if (cut.i >= cut.shots.length) return endCut();
+  const sh = cut.shots[cut.i]; sh._a = anchorOf(sh.at || sh.to); sh._ash = sh.type === 'ots' ? anchorOf(sh.from || 'ash') : anchorOf('ash');
+  $('cineWho').textContent = sh.who || ''; $('cineText').textContent = sh.text || '';
+}
+function updateCut(rdt) {
+  if (!cut || cut.kind !== 'cine') return; const sh = cut.shots[cut.i]; if (!sh) return;
+  cut.t += rdt; const k = Math.min(1, cut.t / (sh.d || 3)); const [p, t] = shotCam(sh, k); cutCam = { p, t };
+  if (cut.t >= (sh.d || 3)) nextShot();
+}
+function endCut() {
+  const c = cut; cut = null; cutCam = null; if (!c) return;
+  $('comicImg').classList.remove('on'); $('comicCard').classList.remove('on');
+  if (c.done) c.done(); else { state = 'play'; show(null); last = performance.now(); }
+}
+function resumePlay() { state = 'play'; show(null); last = performance.now(); }
+// ---------- comics
+function playComic(id, done) {
+  const C = (window.CUTSCENES || {})[id]; if (!C) { done && done(); return; }
+  cut = { kind: 'comic', panels: C.panels, i: -1, t: 0, done, id }; state = 'cutscene'; show('comic'); nextPanel();
+}
+function nextPanel() {
+  if (!cut || cut.kind !== 'comic') return; cut.i++; cut.t = 0;
+  if (cut.i >= cut.panels.length) return endCut();
+  const pn = cut.panels[cut.i], img = $('comicImg'), card = $('comicCard');
+  $('comicWho').textContent = pn.who || ''; $('comicText').textContent = pn.text || '';
+  img.classList.remove('on'); card.classList.remove('on'); card.textContent = '';
+  const showCard = () => { card.textContent = pn.card || pn.text || ''; card.classList.add('on'); if (!pn.card) $('comicText').textContent = ''; };
+  if (pn.img) { const src = 'cutscenes/' + pn.img; img.onload = () => { if (cut && cut.panels[cut.i] === pn) img.classList.add('on'); }; img.onerror = showCard; img.src = src + '?v=1'; }
+  else showCard();
+  cut.pan = pn.pan || ['in', 'left', 'out', 'right'][cut.i % 4];
+}
+function updateComic(rdt) {
+  if (!cut || cut.kind !== 'comic') return; const pn = cut.panels[cut.i]; if (!pn) return;
+  cut.t += rdt; const d = pn.d || 6, k = Math.min(1, cut.t / d), img = $('comicImg');
+  const sc = cut.pan === 'out' ? 1.14 - 0.12 * k : 1.02 + 0.12 * k, tx = cut.pan === 'left' ? 3 - 6 * k : cut.pan === 'right' ? -3 + 6 * k : 0;
+  img.style.transform = `scale(${sc}) translateX(${tx}%)`;
+  if (cut.t >= d) nextPanel();
+}
+function cutAdvance(skipAll) { if (!cut) return; if (skipAll) { cut.i = 1e9; return endCut(); } if (cut.kind === 'comic') nextPanel(); else nextShot(); }
+$('cine').addEventListener('pointerdown', e => { if (e.target.id === 'cineSkip') return; e.preventDefault(); cutAdvance(false); });
+$('comic').addEventListener('pointerdown', e => { if (e.target.id === 'comicSkip') return; e.preventDefault(); cutAdvance(false); });
+for (const id of ['cineSkip', 'comicSkip']) $(id).addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); cutAdvance(true); });
 function startScene(sc) {
+  if (sc.comic && !flags['comic_' + sc.comic] && state === 'play') { flags['comic_' + sc.comic] = true; playComic(sc.comic, () => { resumePlay(); startScene(sc); }); return; }
   if (state !== 'play') return;
   state = 'dialog'; flags.scene = sc; dlgLines = sc.lines; dlg = 0; choosing = false;
   $('dlgChoices').hidden = true; $('dlgNext').hidden = false;
@@ -2072,7 +2164,7 @@ function step(rdt) {
   flashLight.intensity *= Math.pow(0.0001, rdt);
   // M1 ending: car gone and the street is clear
   if (car && car.gone && endingT < 0 && !flags.ended && enemies.every(e => !e.alive || e.hidden || e.zone !== G.end.zone)) endMission('normal', 1.5);
-  if (endingT > 0) { endingT -= rdt; if (endingT <= 0) startDialog(); }
+  if (endingT > 0) { endingT -= rdt; if (endingT <= 0) { if (G.cutOut && !flags.cutOutDone) { flags.cutOutDone = true; playCut(G.cutOut, startDialog); } else startDialog(); } }
 }
 function endMission(kind, delay) { if (flags.ended) return; flags.ended = true; endKind = kind; endingT = delay; }
 
@@ -2206,6 +2298,7 @@ function render(rdt) {
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += (Math.random()-.5) * shake; camera.position.z += (Math.random()-.5) * shake; shake = Math.max(0, shake - rdt * 2); }
   camLook.set(camPos.x, 0.8, camPos.z - back); camera.lookAt(camLook);
+  if (cutCam && state === 'cutscene') { camera.position.copy(cutCam.p); camera.lookAt(cutCam.t); }
   if (window.__camOverride) { const o = window.__camOverride(P); camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); } // test hook: close-up camera
   for (const l of neonLights) { const k = l.userData.kind;
     if (k === 'flicker') l.intensity = l.userData.base * (Math.random() < 0.05 ? 0.2 : 1);
@@ -2241,19 +2334,22 @@ function frame(now) {
   if (state === 'play') updateDebris(rdt * timeScale);
   updateWeather(rdt); updateMusic(rdt);
   if (state === 'play') step(rdt);
-  render(state === 'play' ? rdt : (flags.vaneLift ? rdt : 0));
-  updateAshGLB(state === 'play' ? rdt : 0); updateEnemyGLBs(state === 'play' ? rdt * timeScale : 0); updateStoryGLBs(state === 'play' ? rdt : 0);
+  if (state === 'cutscene') { updateCut(rdt); updateComic(rdt); }
+  const live = state === 'play' || (state === 'cutscene' && cut && cut.kind === 'cine');
+  render(live ? rdt : (flags.vaneLift ? rdt : 0));
+  updateAshGLB(live ? rdt : 0); updateEnemyGLBs(live ? rdt * (state === 'play' ? timeScale : 1) : 0); updateStoryGLBs(live ? rdt : 0);
   requestAnimationFrame(frame);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerHeight > innerWidth ? 55 : 45; camera.updateProjectionMatrix(); parkSticks(); }
 addEventListener('resize', resize);
 
 // ================================================================== screens
-function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
+function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
 function start(n, full = true) {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   if (n !== MN || full) buildLevel(n);
   setupLevel(full); state = 'play'; show(null); last = performance.now();
+  if (full && G.comicIn) playComic(G.comicIn, resumePlay);
 }
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause'); } else if (!on && state === 'paused') { state = 'play'; show(null); last = performance.now(); } }
 function die(reason) {
@@ -2316,6 +2412,7 @@ function nextLine() {
 }
 $('dialog').addEventListener('pointerdown', e => { if (e.target.closest('#dlgChoices')) return; e.preventDefault(); nextLine(); });
 function finish() {
+  if (G.comicOut && !flags.comicOutDone) { flags.comicOutDone = true; playComic(G.comicOut, finish); return; }
   state = 'win'; show('win');
   const wb = [...document.querySelectorAll('#win button')]; wb.forEach(b => b.disabled = true); setTimeout(() => wb.forEach(b => b.disabled = false), 700);
   const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0, mins = Math.floor(stats.t / 60), secs = Math.floor(stats.t % 60);
@@ -2653,7 +2750,7 @@ function boot() {
   loadAshModel(); loadEnemyModels(); loadStoryModels();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
-window.__game = { closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
