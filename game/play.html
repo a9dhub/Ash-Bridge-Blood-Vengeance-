@@ -148,6 +148,11 @@ h1 { font-size: clamp(38px, 8vw, 72px); line-height: .95; color: var(--paper); t
 h1 span { color: var(--cap); text-shadow: 0 0 6px #fff, 0 0 24px var(--cap); }
 h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22px var(--neon); }
 .brief { font: 500 17px/1.45 var(--ui); color: var(--paper); max-width: 52ch; margin: 0 auto; }
+#theatre .theatrecard { width: min(760px, 100%); }
+.tlist { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; text-align: left; }
+.tlist button { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(255,255,255,.03); color: var(--paper); font: 500 15px var(--ui); text-align: left; cursor: pointer; min-height: 44px; }
+.tlist button:hover, .tlist button:focus-visible { border-color: var(--amber); background: rgba(255,177,74,.08); }
+.tlist small { font: 600 11px var(--ui); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
 .missions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; text-align: left; }
 .mission { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(255,255,255,.03); min-width: 0; }
 .mission .act { font: 600 12px var(--ui); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; display: flex; justify-content: space-between; }
@@ -248,8 +253,16 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <div class="eyebrow">A top-down noir shooter</div>
     <h1>Ash <span>Bridge</span></h1>
     <p class="brief">They came for your brother's debt and took your daughter. Four pistols, two thigh holsters, one red cap. Pick a mission.</p>
-    <div class="row"><button class="btn" id="continueBtn">Continue</button><button class="btn ghost" id="howBtn">How to play</button><button class="btn ghost" id="setBtn">Settings</button></div>
+    <div class="row"><button class="btn" id="continueBtn">Continue</button><button class="btn ghost" id="theatreBtn">Cutscenes</button><button class="btn ghost" id="howBtn">How to play</button><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="missions" id="missionList"></div>
+  </div>
+</div>
+<div class="screen" id="theatre" hidden>
+  <div class="card theatrecard">
+    <div class="eyebrow">Watch the story</div>
+    <h2>Cutscenes</h2>
+    <div class="row"><button class="btn" id="theatreAll">Watch all</button><button class="btn ghost" id="theatreBack">Back</button></div>
+    <div class="tlist" id="theatreList"></div>
   </div>
 </div>
 <div class="screen" id="pause" hidden>
@@ -1043,7 +1056,7 @@ function setupLevel(full) {
 const keys = {}; const mouse = { x: 0, y: 0, down: false, used: false };
 const stickL = { id: null, ox: 0, oy: 0, vx: 0, vy: 0, el: $('stickL') }, stickR = { id: null, ox: 0, oy: 0, vx: 0, vy: 0, el: $('stickR') };
 addEventListener('keydown', e => {
-  if (state === 'cutscene') { if (e.code === 'Escape') cutAdvance(true); else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutAdvance(false); } return; }
+  if (state === 'cutscene') { if (e.code === 'Escape') { if (theatreQueue) theatreQueue = null; cutAdvance(true); } else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); cutAdvance(false); } return; }
   keys[e.code] = true;
   if (state === 'play') {
     if (standoff && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF')) { e.preventDefault(); resolveStandoff(); return; }
@@ -1442,10 +1455,15 @@ function updateFollower(rdt) {
 // ================================================================== CUTSCENES
 // In-engine: the game camera leaves the top-down view for scripted shots (letterbox, captions). Comic: full-screen story stills with slow pans.
 let cut = null, cutCam = null;
+function bodyAt(e) { // where a body actually is: a fallen model's hips, not the spot it died on
+  const G2 = e.glb; if (!G2 || e.alive) return { x: e.x, y: e.y || 0, z: e.z };
+  if (G2.hips === undefined) { G2.hips = null; G2.root.traverse(o => { if (!G2.hips && o.isBone && /Hips$/.test(o.name)) G2.hips = o; }); }
+  if (!G2.hips) return { x: e.x, y: e.y || 0, z: e.z }; G2.root.updateMatrixWorld(true); const v = G2.hips.getWorldPosition(new THREE.Vector3()); return { x: v.x, y: 0, z: v.z };
+}
 function anchorOf(name) {
   if (name === 'ash' || !name) return { x: P.x, y: 0, z: P.z };
-  if (name === 'boss') { const e = bossRef || enemies.find(e => e.kind && e.kind !== 'kane_scripted' && !e.hidden) || enemies.find(e => e.kind); return e ? { x: e.x, y: e.y || 0, z: e.z } : anchorOf('ash'); }
-  if (name === 'lastBoss') { const e = enemies.find(e => e.id === flags.lastBoss) || enemies.find(e => e.kind); return e ? { x: e.x, y: e.y || 0, z: e.z } : anchorOf('ash'); }
+  if (name === 'boss') { const e = bossRef || enemies.find(e => e.kind && e.kind !== 'kane_scripted' && !e.hidden) || enemies.find(e => e.kind); return e ? bodyAt(e) : anchorOf('ash'); }
+  if (name === 'lastBoss') { const e = enemies.find(e => e.id === flags.lastBoss) || enemies.find(e => e.kind); return e ? bodyAt(e) : anchorOf('ash'); }
   if (name === 'heli') { const e = enemies.find(e => e.flying && e.alive); return e ? { x: e.x, y: e.y, z: e.z } : anchorOf('boss'); }
   const n = npcs.find(n => new RegExp(name, 'i').test(n.name)); if (n) { const q = n.root.position; return { x: q.x, y: 0, z: q.z }; }
   return anchorOf('ash');
@@ -2344,7 +2362,41 @@ function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = i
 addEventListener('resize', resize);
 
 // ================================================================== screens
-function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
+function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic','theatre']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
+// ---------- CUTSCENE THEATRE: watch any scene without playing. In-engine scenes build their mission and stage it.
+let theatreQueue = null;
+function renderTheatre() {
+  const list = $('theatreList'); list.innerHTML = '';
+  (window.CUT_THEATRE || []).forEach((t, i) => { const b = document.createElement('button'); b.id = 'cut' + i;
+    b.innerHTML = `<small>Mission ${t.m} · ${t.comic ? 'Story' : 'Scene'}</small>${t.title}`; b.addEventListener('click', () => theatreRun([t])); list.appendChild(b); });
+}
+function openTheatre() { state = 'title'; theatreQueue = null; renderTheatre(); show('theatre'); }
+function theatreRun(q) { theatreQueue = q.slice(); initAudio(); if (actx && actx.state === 'suspended') actx.resume(); theatreNext(); }
+function theatreNext() {
+  const t = theatreQueue && theatreQueue.shift(); if (!t) return openTheatre();
+  if (t.comic) return playComic(t.comic, theatreNext);
+  buildLevel(t.m); setupLevel(true); state = 'cutscene';
+  const zoneOf = z => (D.zones || []).find(r => r[0] === z), alive = [];
+  let shots, z;
+  if (t.zone != null) { z = t.zone; shots = G.cutZone && G.cutZone[z]; }
+  else { shots = G.cutOut; const bz = enemies.filter(e => e.kind && e.kind !== 'kane_scripted'); z = bz.length ? Math.max(...bz.map(e => e.zone)) : (G.end && G.end.zone) || 1; }
+  zoneSeen.add(z); for (const r of D.zones || []) if (r[0] <= z) zoneSeen.add(r[0]);
+  // clear the earlier rooms so the shot is about the scene, not the fight
+  for (const e of enemies) { if (e.zone < z || !e.kind) { e.alive = false; e.hidden = true; e.m.root.visible = false; } }
+  const bosses = enemies.filter(e => e.kind && e.kind !== 'kane_scripted' && e.zone === z);
+  bossRef = bosses.find(e => !e.flying) || bosses[0] || null;
+  if (t.out) { for (const e of bosses) { e.hp = 0; e.alive = false; flags.lastBoss = e.id; } for (let i = 0; i < 32; i++) updateEnemyGLBs(0.1); }   // ending shots: the boss is already down
+  // stand Ash a few steps from the boss, toward the middle of the room
+  const zr = zoneOf(z), cx = zr ? (zr[1] + zr[3]) / 2 : P.x, cz = zr ? (zr[2] + zr[4]) / 2 : P.z;
+  if (bossRef) { let dx = cx - bossRef.x, dz = cz - bossRef.z, L = Math.hypot(dx, dz); if (L < 0.5) { dx = 0; dz = 1; L = 1; }
+    const k = bossRef.flying ? 9 : 4.5; P.x = bossRef.x + dx / L * k; P.z = bossRef.z + dz / L * k; P.aimA = Math.atan2(bossRef.x - P.x, bossRef.z - P.z); }
+  else if (zr) { P.x = cx; P.z = cz; }
+  P.y = 0; P.yaw = P.aimA || 0; P.vx = P.vz = 0; P.inv = 999;
+  last = performance.now(); playCut(shots, theatreNext);
+}
+$('theatreBtn').addEventListener('click', openTheatre);
+$('theatreBack').addEventListener('click', () => { theatreQueue = null; show('title'); });
+$('theatreAll').addEventListener('click', () => theatreRun(window.CUT_THEATRE || []));
 function start(n, full = true) {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   if (n !== MN || full) buildLevel(n);
@@ -2750,7 +2802,7 @@ function boot() {
   loadAshModel(); loadEnemyModels(); loadStoryModels();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
-window.__game = { get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>

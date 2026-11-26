@@ -42,7 +42,7 @@ M[2].game.cutZone = { 4: [
   { type: 'ots', from: 'ash', to: 'boss', push: 0.9, look: 1.6, d: 3.5, who: 'KANE', text: '"Nothing personal, Bridge. I just move the cargo."' },
 ] };
 M[2].game.cutOut = [
-  { type: 'orbit', at: 'boss', r: 2.6, h0: 0.9, h1: 1.4, a0: -0.7, a1: 0.5, look: 0.9, d: 4, text: 'The Ferryman, on his knees in the rain.' },
+  { type: 'orbit', at: 'boss', r0: 3.2, r1: 2.6, h0: 2.4, h1: 2.9, a0: 2.3, a1: 3.4, look: 0.1, d: 4, text: 'The Ferryman, flat on his back in the rain.' },
 ];
 // Mission 3: Brutus fills the counting-room doorway
 M[3].game.cutZone = { 5: [
@@ -72,3 +72,20 @@ M[7].game.cutZone = { 4: [
   { type: 'orbit', at: 'daughter', r: 1.6, h0: 0.9, h1: 1.0, a0: 0.3, a1: -0.3, look: 0.75, d: 3, who: 'MAYA', text: '"...Dad?"' },
 ] };
 M[7].game.comicOut = 'm7-reunion';
+// The "Cutscenes" menu on the title screen: every scene in story order, watchable without playing.
+//   comic: a picture comic id;  zone: the in-engine scene for entering that zone;  out: the mission's ending shots
+window.CUT_THEATRE = [
+  { m: 1, title: 'The Night They Came', comic: 'intro' },
+  { m: 1, title: 'Tail Lights', out: true },
+  { m: 2, title: 'The Ferryman', zone: 4 },
+  { m: 2, title: 'Down in the Rain', out: true },
+  { m: 3, title: 'Brutus', zone: 5 },
+  { m: 4, title: 'The Confession', comic: 'm4-confession' },
+  { m: 4, title: 'The Halvorsen Roof', zone: 6 },
+  { m: 5, title: 'The Hollow Twins', zone: 3 },
+  { m: 5, title: 'Same Night, Same Train', out: true },
+  { m: 6, title: 'The Gunship', zone: 5 },
+  { m: 6, title: 'Maya at the Window', comic: 'm6-window' },
+  { m: 7, title: 'The Ledger King', zone: 4 },
+  { m: 7, title: 'Home', comic: 'm7-reunion' },
+];
