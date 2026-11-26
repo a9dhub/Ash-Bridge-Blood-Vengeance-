@@ -2242,7 +2242,7 @@ function frame(now) {
   updateWeather(rdt); updateMusic(rdt);
   if (state === 'play') step(rdt);
   render(state === 'play' ? rdt : (flags.vaneLift ? rdt : 0));
-  updateAshGLB(state === 'play' ? rdt : 0); updateEnemyGLBs(state === 'play' ? rdt * timeScale : 0);
+  updateAshGLB(state === 'play' ? rdt : 0); updateEnemyGLBs(state === 'play' ? rdt * timeScale : 0); updateStoryGLBs(state === 'play' ? rdt : 0);
   requestAnimationFrame(frame);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerHeight > innerWidth ? 55 : 45; camera.updateProjectionMatrix(); parkSticks(); }
@@ -2539,12 +2539,14 @@ function updateEnemyGLBs(dt) {
   }
 }
 // ---------- STORY CHARACTERS: Sarah (wounded on the floor in Mission 1)
-const STORY_MODELS = [{ match: /wife/i, file: 'sarah', scale: 1.08, pose: 'Fall_Dead_from_Abdominal_Injury', atEnd: true }];
+const STORY_MODELS = [{ match: /wife/i, file: 'sarah', scale: 1.08, pose: 'Fall_Dead_from_Abdominal_Injury', atEnd: true },
+  { match: /daughter/i, file: 'maya', scale: 1.0, pose: 'Walking', idleFrame: 0.0, run: 'Running' }];   // Maya: the npc root is already child-sized
 const storyModels = {};
 function loadStoryModels() {
   for (const cfg of STORY_MODELS) fetchGLB(cfg.file, g => {
     g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-    storyModels[cfg.file] = { cfg, scene: g.scene, clip: g.animations.find(c => c.name === cfg.pose) || g.animations[0] };
+    storyModels[cfg.file] = { cfg, scene: g.scene, clip: g.animations.find(c => c.name === cfg.pose) || g.animations[0], run: cfg.run && g.animations.find(c => c.name === cfg.run) };
+    if (storyModels[cfg.file].run) storyModels[cfg.file].run = inPlace(storyModels[cfg.file].run.clone());
     for (const n of npcs) attachStoryGLB(n);
   }, e => console.warn('Story model not loaded', cfg.file, e));
 }
@@ -2552,8 +2554,16 @@ function attachStoryGLB(n) {
   if (n.glb || n.model) return; const cfg = STORY_MODELS.find(c => c.match.test(n.name)); const M = cfg && storyModels[cfg.file]; if (!M) return;
   const root = window.SkeletonUtils.clone(M.scene); root.scale.setScalar(cfg.scale);
   const mixer = new THREE.AnimationMixer(root);
-  if (M.clip) { const a = mixer.clipAction(M.clip); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); mixer.setTime(cfg.atEnd ? M.clip.duration - 0.01 : 0); }
-  n.body.visible = false; n.root.add(root); n.glb = { root, mixer };
+  let idle = null, run = null;
+  if (cfg.run) { idle = mixer.clipAction(M.clip.clone()); idle.play(); idle.time = cfg.idleFrame || 0; idle.timeScale = 0; if (M.run) { run = mixer.clipAction(M.run); run.play(); run.setEffectiveWeight(0); } mixer.update(0); }
+  else if (M.clip) { const a = mixer.clipAction(M.clip); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.play(); mixer.setTime(cfg.atEnd ? M.clip.duration - 0.01 : 0); }
+  n.body.visible = false; n.root.add(root); n.glb = { root, mixer, idle, run, lx: n.root.position.x, lz: n.root.position.z, w: 0 };
+}
+function updateStoryGLBs(dt) {
+  if (!dt) return;
+  for (const n of npcs) { const G2 = n.glb; if (!G2 || !G2.run) continue;
+    const p = n.root.position, sp = Math.hypot(p.x - G2.lx, p.z - G2.lz) / dt; G2.lx = p.x; G2.lz = p.z;
+    G2.w += ((sp > 0.5 ? 1 : 0) - G2.w) * Math.min(1, dt * 8); G2.run.setEffectiveWeight(G2.w); G2.idle.setEffectiveWeight(1 - G2.w); G2.mixer.update(dt); }
 }
 function loadAshModel() {
   if (!window.GLTFLoader) return;

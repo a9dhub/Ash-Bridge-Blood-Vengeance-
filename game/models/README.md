@@ -25,6 +25,8 @@
 
 | `sarah.glb` (+ `.json`) | Sarah Bridge, Ash's wife (Mission 1) | Meshy AI "Outstretched Elegance" + Mixamo | 14.2k vertices. Shown lying wounded: the last frame of Fall_Dead_from_Abdominal_Injury (`STORY_MODELS`). 10 MB → 1.4 MB. |
 
+| `maya.glb` (+ `.json`) | Maya Bridge, Ash's daughter (Missions 1, 6, 7) | Meshy AI "Still Wings" + Mixamo | 16.4k vertices. The npc root is already child-sized (×0.62). Stands on a frozen Walking frame and blends to Running when she moves (she runs to safety in the finale). 11.8 MB → 2.5 MB. |
+
 All looping clips have their sideways root motion removed (`inPlace`), so animations can't slide a character away from where the game puts him.
 
 **Enemies (`ENEMY_MODELS` in play.html):** one model per enemy type, cloned for every thug with its own mixer. The thug idles when calm, walks or runs, backpedals while shooting, holds an aiming pose while standing in a fight, flinches when hit and plays the death fall. Add a type by putting its file here and adding an entry to `ENEMY_MODELS` that maps its clip names.
