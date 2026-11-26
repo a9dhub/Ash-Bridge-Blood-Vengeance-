@@ -19,8 +19,8 @@ window.CUTSCENES = {
   ] },
   'm6-window': { panels: [
     { img: 'm6-1.jpg', card: 'Maya.', text: 'A small face pressed to the glass as the helicopter climbs into the storm.', d: 6 },
-    { img: 'm6-2.jpg', card: 'So close.', text: 'Ash on the rooftop in the rain, empty guns, empty hands.', d: 5.5 },
-    { img: 'm6-3.jpg', who: 'DANNY', card: '"Together this time."', text: 'A hand on his shoulder. The cliffs. Vane Hall. One more night.', d: 6 },
+    { img: 'm6-2.jpg', card: 'So close.', text: 'Ash on the helipad in the rain, watching her lights vanish into the storm.', d: 5.5 },
+    { img: 'm6-3.jpg', who: 'ASH', card: '"Together this time."', text: '"Vane Hall. Together this time. One more night."', d: 6 },
   ] },
   'm7-reunion': { panels: [
     { img: 'm7-1.jpg', card: 'It\'s over.', text: 'Ash on his knees in the wet grass, holding Maya like he\'ll never let go.', d: 6 },
