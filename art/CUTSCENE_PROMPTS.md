@@ -12,8 +12,8 @@ The story comics play between missions as full-screen stills with a slow pan and
 > cinematic noir digital painting, rain, wet reflective surfaces, warm sodium-orange lamp light against cold blue shadows, magenta neon accents, red and blue police light wash, film grain, dramatic chiaroscuro, painterly, highly detailed, 16:9, no text
 
 **Character lines.** Paste these whenever the character appears, so they stay consistent:
-- **ASH:** a man in his 30s with a short dark beard, a red baseball cap, a black suit with an open white shirt collar, and twin shoulder holsters
-- **DANNY:** Ash's younger brother, late 20s, scruffy dark hair, stubble, a worn dark jacket, nervous eyes
+- **ASH:** a man in a red baseball cap and black balaclava, black suit jacket over an open white shirt, silver cross chain, twin drop-leg holsters
+- **DANNY:** Ash's younger brother, Black man in his late 20s, short fade haircut, light beard, two thick gold chains, gold watch, black T-shirt with a red "A9D" logo, black jeans
 - **SARAH:** Ash's wife, early 30s, dark hair, a black dress
 - **MAYA:** Ash's daughter, about 7, long dark hair, a pink dress
 - **KANE:** a bald man with a scarred head, black tactical gear, holding a drum-fed SMG
