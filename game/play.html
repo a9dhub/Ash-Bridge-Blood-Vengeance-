@@ -176,6 +176,11 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 #vsBoard li { display: flex; justify-content: space-between; gap: 14px; padding: 1px 0; }
 #vsBoard li.me { color: var(--amber); }
 #vsBoard li.head { font: 600 11px var(--ui); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+#online { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); z-index: 7; display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 999px; background: rgba(8,6,10,.72); border: 1px solid rgba(255,255,255,.16); font: 600 13px var(--ui); color: var(--paper); letter-spacing: .03em; pointer-events: none; }
+#online[hidden] { display: none; }
+#online .dot { width: 9px; height: 9px; border-radius: 50%; background: #3fd17a; box-shadow: 0 0 8px #3fd17a; }
+#online.off .dot { background: #777; box-shadow: none; } #online.off { color: var(--dim); }
 #vsMsg { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
 #vsMsg[hidden] { display: none; }
 #vsMsg .vsbox { text-align: center; padding: 18px 26px; background: rgba(8,6,10,.7); border-radius: 6px; pointer-events: auto; max-width: 90vw; }
@@ -304,6 +309,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <div class="row"><button class="btn" id="vsHost">Host match</button><button class="btn ghost" id="vsSolo">Practise alone</button><button class="btn ghost" id="vsBack">Back</button></div>
   </div>
 </div>
+<div id="online" hidden role="status" aria-live="polite"><span class="dot"></span><span id="onlineText">Connecting…</span></div>
 <div id="vsMsg" hidden><div class="vsbox"><div class="vsbig" id="vsMsgBig"></div><div class="vssmall" id="vsMsgSmall"></div><div class="row" id="vsMsgBtns"></div></div></div>
 <div class="screen" id="theatre" hidden>
   <div class="card theatrecard">
@@ -2667,7 +2673,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = i
 addEventListener('resize', resize);
 
 // ================================================================== screens
-function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic','theatre','vs']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
+function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic','theatre','vs']) $(s).hidden = s !== id; $('online').hidden = !['title', 'vs', 'theatre', 'settings', 'howto'].includes(id); $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
 // ---------- CUTSCENE THEATRE: watch any scene without playing. In-engine scenes build their mission and stage it.
 let theatreQueue = null;
 function renderTheatre() {
@@ -2750,7 +2756,7 @@ async function vsOpen() {
 function vsRenderMatches() {
   const list = $('vsMatches'); list.innerHTML = '';
   if (!VS.room) { $('vsStatus').textContent = $('vsStatus').textContent; return; }
-  const peers = VS.room.peers(), people = peers.filter(p => p.kind === 'viewer').length;
+  const peers = VS.room.peers(), people = peers.filter(p => p.kind === 'viewer').length; onlineRender();
   $('vsStatus').textContent = people > 1 ? `${people} people have the game open right now. Host a match, or join one below.` : 'You\'re the only one here right now. Host a match and tell your friends to open VS Mode.';
   for (const p of peers) { const v = p.presence && p.presence.vs; if (!v || !v.c || p.sameTab) continue;
     const m = MISSIONS[v.m] ? MISSIONS[v.m].game.title : 'Level ' + v.m, b = document.createElement('button'); b.type = 'button';
@@ -2777,6 +2783,7 @@ function vsBegin(cfg) {
   VS.cfg = { m: cfg.m, kt: cfg.kt, round: cfg.round }; VS.round = cfg.round; VS.over = false;
   buildLevel(cfg.m); vsSetupLevel(); state = 'play'; show(null); last = performance.now();
   if (VS.room && VS.host && VS.match) VS.room.presence({ vs: { c: VS.code, m: cfg.m, kt: cfg.kt, n: 1, host: vsName(), s: VS.skin } }).catch(() => {});
+  if (VS.room && VS.match) VS.room.presence({ playing: 1 }).catch(() => {});
   toast(VS.solo ? 'PRACTICE' : 'FIRST TO ' + cfg.kt + ' KILLS'); vsSpawn(true);
 }
 function vsResetRound() { VS.dm = {}; VS.kl = {}; VS.deaths = 0; VS.seenDm = {}; VS.seenKl = {}; VS.over = false; $('vsMsg').hidden = true; }
@@ -2915,13 +2922,20 @@ function vsScore(peers) {
 }
 function vsRematch() { VS.round++; VS.cfg.round = VS.round; vsResetRound(); vsSpawn(true); state = 'play'; last = performance.now(); toast('REMATCH'); vsSend(true); }
 function vsLeave() {
-  if (VS.match) { VS.match.leave().catch(() => {}); VS.match = null; } if (VS.room && VS.host) VS.room.presence({ vs: null }).catch(() => {});
+  if (VS.match) { VS.match.leave().catch(() => {}); VS.match = null; } if (VS.room) VS.room.presence(VS.host ? { vs: null, playing: null } : { playing: null }).catch(() => {});
   for (const k of Object.keys(VS.av)) { VS.av[k].m.root.removeFromParent(); } VS.av = {}; enemies = enemies.filter(e => !e.remote);
   if (VS.self) { VS.self.m.root.removeFromParent(); VS.self = null; }
   VS.on = false; VS.host = false; VS.cfg = null; VS.solo = false; drawPortrait(false); $('vsMsg').hidden = true; $('vsBoard').hidden = true; ashModel.root.visible = true;
   for (const id of ['bBT', 'bDead', 'bSwap', 'switchBtn', 'foes', 'focusBar']) if ($(id)) $(id).style.display = ''; $('restartBtn').style.display = '';
   vsOpen();
 }
+// ---------- ONLINE STATUS: how many people have the game open now, and how many are in a VS match
+function onlineRender() {
+  const el = $('online'), t = $('onlineText'); if (!VS.room) { el.classList.add('off'); t.textContent = 'Offline'; return; }
+  const ps = VS.room.peers().filter(p => p.kind === 'viewer'), n = ps.length, inMatch = ps.filter(p => p.presence && (p.presence.playing || p.presence.vs)).length;
+  el.classList.remove('off'); t.textContent = `${n} online` + (inMatch ? ` · ${inMatch} in VS` : '');
+}
+vsGetRoom().then(room => { VS.room = room; if (room) { room.onPeers(onlineRender, () => { VS.room = null; onlineRender(); }); room.onConnection(c => { if (!c) $('onlineText').textContent = 'Reconnecting…'; else onlineRender(); }, () => {}); } onlineRender(); });
 $('vsBtn').addEventListener('click', vsOpen);
 $('vsHost').addEventListener('click', vsHost);
 $('vsSolo').addEventListener('click', vsSolo);
