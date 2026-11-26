@@ -73,7 +73,7 @@ Pickups and secrets:
 | T5 + 20 s | **Kane's car screeches away** whatever happens (scripted). If the player shoots the car, sparks fly, the **rear light breaks**, and a line plays: *"Got you marked."* That broken light is how Mission 2 tracks the car. |
 
 ### Ending (6:30 – 7:00)
-In-engine: the rain gets heavier and the sirens get closer. Ash stands in the middle of the street, then holsters all four guns (all four slide into the twin thigh holsters). The camera cranes up to the **red cap** standing out against the wet black asphalt. Title card: **ASH BRIDGE — LEDGER OF BLOOD.**
+In-engine: the rain gets heavier and the sirens get closer. Ash stands in the middle of the street, then holsters all four guns (all four slide into the twin thigh holsters). The camera cranes up to the **red cap** standing out against the wet black asphalt. Title card: **ASH BRIDGE — BLOOD VENGEANCE.**
 Then the loading screen shows the intel board: Kane's face, the broken tail light, and "Pier 9."
 
 ---

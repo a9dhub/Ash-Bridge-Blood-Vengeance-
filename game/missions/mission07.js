@@ -141,5 +141,5 @@ window.MISSIONS[7].game = {
     { label: 'Give it to the police', stat: 'Handed to the police', line: ['ASH', '"Let them all pay. Every last name."'] },
   ] },
   theEnd: true,
-  next: 'Thank you for playing Ash Bridge: Ledger of Blood.',
+  next: 'Thank you for playing Ash Bridge: Blood Vengeance.',
 };

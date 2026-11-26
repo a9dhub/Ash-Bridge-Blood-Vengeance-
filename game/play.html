@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Ash Bridge</title>
+<title>Ash Bridge: Blood Vengeance</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Barlow+Condensed:wght@500;600;700&display=swap">
@@ -153,6 +153,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 .tlist button { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(255,255,255,.03); color: var(--paper); font: 500 15px var(--ui); text-align: left; cursor: pointer; min-height: 44px; }
 .tlist button:hover, .tlist button:focus-visible { border-color: var(--amber); background: rgba(255,177,74,.08); }
 .tlist small { font: 600 11px var(--ui); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+#title .subtitle-title { font: 400 clamp(18px, 3vw, 26px) var(--display); letter-spacing: .32em; color: var(--blood, #c8202a); margin-top: -6px; text-transform: uppercase; }
 #vs .vscard { width: min(820px, 100%); }
 #vs .vsh { font: 400 18px var(--display); color: var(--amber); letter-spacing: .08em; margin: 6px 0 0; text-align: left; }
 #vs .seg.wrap { flex-wrap: wrap; }
@@ -270,6 +271,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
   <div class="card">
     <div class="eyebrow">A top-down noir shooter</div>
     <h1>Ash <span>Bridge</span></h1>
+    <div class="eyebrow subtitle-title">Blood Vengeance</div>
     <p class="brief">They came for your brother's debt and took your daughter. Four pistols, two thigh holsters, one red cap. Pick a mission.</p>
     <div class="row"><button class="btn" id="continueBtn">Continue</button><button class="btn" id="vsBtn">VS Mode</button><button class="btn ghost" id="theatreBtn">Cutscenes</button><button class="btn ghost" id="howBtn">How to play</button><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="missions" id="missionList"></div>

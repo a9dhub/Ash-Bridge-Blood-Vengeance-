@@ -1,4 +1,4 @@
-// VOICES for Ash Bridge: Ledger of Blood.
+// VOICES for Ash Bridge: Blood Vengeance.
 // Every spoken line has an id (see art/VOICE_SCRIPT.md). If game/voices/<id>.mp3 exists and its id is listed in VOICE_FILES,
 // that recording plays. Otherwise the line is read by the device's built-in text-to-speech, using the settings below.
 //   g: 'm' / 'f' voice;  pitch 0..2 (1 = normal);  rate 0.5..2 (1 = normal);  lang: preferred accent ('en-GB', 'en-US')

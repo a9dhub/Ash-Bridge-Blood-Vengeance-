@@ -43,7 +43,7 @@ Then add the file name (without .mp3) to `VOICE_FILES` in `game/missions/voices.
 | `narrator-11qufdf` | Ash on his knees in the wet grass, holding Maya like he'll never let go. | M7 cutscene: Home |
 | `narrator-150cxwc` | A hospital room at dawn. She opens her eyes. | M7 cutscene: Home |
 | `narrator-107qi72` | Two men walking out into the sunrise. No debts left. | M7 cutscene: Home |
-| `narrator-1n2a93o` | ASH BRIDGE. LEDGER OF BLOOD | M7 cutscene: Home |
+| `narrator-1ld8iqg` | ASH BRIDGE. BLOOD VENGEANCE | M7 cutscene: Home |
 | `narrator-hnxvlp` | The End | M7 cutscene: Home |
 | `narrator-s9segf` | They're coming up the hall. | M1 Blood on the Welcome Mat (entering an area) |
 | `narrator-7d78u4` | Kane is loading her into the car. | M1 Blood on the Welcome Mat (entering an area) |

@@ -1,4 +1,4 @@
-# Boss Design Sheets — *Ash Bridge: Ledger of Blood*
+# Boss Design Sheets — *Ash Bridge: Blood Vengeance*
 
 Three bosses, one for each act. Each one tests a different part of Ash's kit:
 

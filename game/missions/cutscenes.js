@@ -1,4 +1,4 @@
-// Cutscenes for Ash Bridge: Ledger of Blood.
+// Cutscenes for Ash Bridge: Blood Vengeance.
 // COMICS: full-screen story stills with slow pans. focus: 'x% y%' keeps that point in frame when a phone crops the sides. Put images in game/cutscenes/ with the file names below
 //   (prompts in art/CUTSCENE_PROMPTS.md). Until an image exists, the panel shows as a noir title card.
 // SHOTS (in-engine): the game camera leaves top-down for scripted shots using the real 3D models.
@@ -26,7 +26,7 @@ window.CUTSCENES = {
     { img: 'm7-1.jpg', card: 'It\'s over.', text: 'Ash on his knees in the wet grass, holding Maya like he\'ll never let go.', d: 6 },
     { img: 'm7-2.jpg', card: 'Sarah.', text: 'A hospital room at dawn. She opens her eyes.', d: 5.5 },
     { img: 'm7-3.jpg', card: 'Brothers.', text: 'Two men walking out into the sunrise. No debts left.', d: 5.5 },
-    { img: 'm7-4.jpg', card: 'ASH BRIDGE\nLEDGER OF BLOOD', title: true, focus: '74% 50%', text: 'The End', d: 7 },
+    { img: 'm7-4.jpg', card: 'ASH BRIDGE\nBLOOD VENGEANCE', title: true, focus: '74% 50%', text: 'The End', d: 7 },
   ] },
 };
 const M = window.MISSIONS;
