@@ -1,5 +1,5 @@
 // Cutscenes for Ash Bridge: Ledger of Blood.
-// COMICS: full-screen story stills with slow pans. Put images in game/cutscenes/ with the file names below
+// COMICS: full-screen story stills with slow pans. focus: 'x% y%' keeps that point in frame when a phone crops the sides. Put images in game/cutscenes/ with the file names below
 //   (prompts in art/CUTSCENE_PROMPTS.md). Until an image exists, the panel shows as a noir title card.
 // SHOTS (in-engine): the game camera leaves top-down for scripted shots using the real 3D models.
 //   type 'orbit': circle the anchor (a0 -> a1 radians, relative to the side Ash is on), r radius, h0 -> h1 height, look = target height
@@ -18,7 +18,7 @@ window.CUTSCENES = {
     { img: 'm4-3.jpg', who: 'ASH', card: '"We get her back."', text: '"We get her back. Together."', d: 5.5 },
   ] },
   'm6-window': { panels: [
-    { img: 'm6-1.jpg', card: 'Maya.', text: 'A small face pressed to the glass as the helicopter climbs into the storm.', d: 6 },
+    { img: 'm6-1.jpg', focus: '35% 50%', card: 'Maya.', text: 'A small face pressed to the glass as the helicopter climbs into the storm.', d: 6 },
     { img: 'm6-2.jpg', card: 'So close.', text: 'Ash on the helipad in the rain, watching her lights vanish into the storm.', d: 5.5 },
     { img: 'm6-3.jpg', who: 'ASH', card: '"Together this time."', text: '"Vane Hall. Together this time. One more night."', d: 6 },
   ] },
@@ -26,7 +26,7 @@ window.CUTSCENES = {
     { img: 'm7-1.jpg', card: 'It\'s over.', text: 'Ash on his knees in the wet grass, holding Maya like he\'ll never let go.', d: 6 },
     { img: 'm7-2.jpg', card: 'Sarah.', text: 'A hospital room at dawn. She opens her eyes.', d: 5.5 },
     { img: 'm7-3.jpg', card: 'Brothers.', text: 'Two men walking out into the sunrise. No debts left.', d: 5.5 },
-    { img: 'm7-4.jpg', card: 'ASH BRIDGE\nLEDGER OF BLOOD', text: '', d: 6 },
+    { img: 'm7-4.jpg', card: 'ASH BRIDGE\nLEDGER OF BLOOD', title: true, focus: '74% 50%', text: 'The End', d: 7 },
   ] },
 };
 const M = window.MISSIONS;

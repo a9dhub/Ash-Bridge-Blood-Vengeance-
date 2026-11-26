@@ -185,6 +185,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 #comic .card { position: absolute; inset: 0; width: auto; max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; display: grid; white-space: pre-line; place-items: center; padding: 10vh 8vw; text-align: center; opacity: 0; transition: opacity .6s;
   background: radial-gradient(ellipse at 50% 40%, #2a0d16 0%, #0a0508 70%); font: 400 clamp(26px, 5vw, 52px)/1.15 var(--display); color: var(--paper); text-shadow: 0 0 28px var(--cap); }
 #comic .card.on { opacity: 1; }
+#comic .card.over { background: none; align-items: start; padding-top: 12vh; letter-spacing: .14em; font-size: clamp(20px, 6.4vw, 72px); text-shadow: 0 2px 24px rgba(0,0,0,.7), 0 0 40px rgba(255,120,60,.35); }
 #comic::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.75) 100%); }
 #comic .cap, #comic .hint, #comic .skip { z-index: 2; }
 #comic .cap { bottom: calc(9vh + env(safe-area-inset-bottom, 0px)); }
@@ -1661,9 +1662,9 @@ function nextPanel() {
   if (cut.i >= cut.panels.length) return endCut();
   const pn = cut.panels[cut.i], img = $('comicImg'), card = $('comicCard');
   $('comicWho').textContent = pn.who || ''; $('comicText').textContent = pn.text || '';
-  img.classList.remove('on'); card.classList.remove('on'); card.textContent = '';
+  img.classList.remove('on'); card.classList.remove('on', 'over'); card.textContent = ''; img.style.objectPosition = pn.focus || '50% 50%';
   const showCard = () => { card.textContent = pn.card || pn.text || ''; card.classList.add('on'); if (!pn.card) $('comicText').textContent = ''; };
-  if (pn.img) { const src = 'cutscenes/' + pn.img; img.onload = () => { if (cut && cut.panels[cut.i] === pn) img.classList.add('on'); }; img.onerror = showCard; img.src = src + '?v=1'; }
+  if (pn.img) { const src = 'cutscenes/' + pn.img; img.onload = () => { if (cut && cut.panels[cut.i] === pn) { img.classList.add('on'); if (pn.title) { card.textContent = pn.card; card.classList.add('on', 'over'); } } }; img.onerror = showCard; img.src = src + '?v=1'; }
   else showCard();
   cut.pan = pn.pan || ['in', 'left', 'out', 'right'][cut.i % 4];
 }
