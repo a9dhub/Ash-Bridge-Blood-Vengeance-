@@ -9,7 +9,7 @@ window.CUTSCENES = {
   intro: { panels: [
     { img: 'intro-1.jpg', who: '', text: 'Calloway Street. Midnight. Rain.', d: 6 },
     { img: 'intro-2.jpg', card: 'They came for my brother\'s debt.', text: 'The door came off its hinges before the second knock.', d: 5.5 },
-    { img: 'intro-3.jpg', card: 'They shot Sarah. They took Maya.', text: 'A black car. A man with a drum-fed gun. A little girl screaming for her dad.', d: 6 },
+    { img: 'intro-3.jpg', card: 'They shot Sarah. They took Maya.', text: 'A black car. A big man\'s hand on her shoulder. She didn\'t even scream.', d: 6 },
     { img: 'intro-4.jpg', card: 'They should have made sure I was dead.', who: 'ASH', text: 'Four pistols. Two holsters. One red cap.', d: 6 },
   ] },
   'm4-confession': { panels: [
