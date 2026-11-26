@@ -281,6 +281,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <label class="slider" for="volMaster">Master volume <input type="range" id="volMaster" min="0" max="100"></label>
     <label class="slider" for="volMusic">Music <input type="range" id="volMusic" min="0" max="100"></label>
     <label class="slider" for="volSfx">Sound effects <input type="range" id="volSfx" min="0" max="100"></label>
+    <label class="slider" for="volVoice">Voices <input type="range" id="volVoice" min="0" max="100"></label>
     <label class="slider" for="volAmb">Rain sound <input type="range" id="volAmb" min="0" max="100"></label>
     <label class="slider" for="ctlSize">Touch control size <input type="range" id="ctlSize" min="80" max="135"></label>
     <label class="opt" id="unlockRow"><input type="checkbox" id="optUnlock"> Unlock all missions</label>
@@ -342,6 +343,7 @@ window.THREE = THREE; window.GLTFLoader = GLTFLoader; window.SkeletonUtils = Ske
 <script src="missions/mission06.js"></script>
 <script src="missions/mission07.js"></script>
 <script src="missions/cutscenes.js"></script>
+<script src="missions/voices.js"></script>
 <script type="module">
 (function () {
 'use strict';
@@ -1090,7 +1092,7 @@ let state = 'title', timeScale = 1, bt = false, deadEye = null, zoneSeen = new S
 let stats = null, bossRef = null, endingT = -1, endKind = 'normal', spawnPoints = [], radio = null, car = null, flags = {};
 // ---------- settings + progress (saved per device; if storage is blocked everything still works, all missions open)
 const storageOK = (() => { try { localStorage.setItem('ab_probe', '1'); return localStorage.getItem('ab_probe') === '1'; } catch (e) { return false; } })();
-const SET = Object.assign({ diff: 'normal', master: 80, music: 55, sfx: 80, amb: 15, cs: 100, unlockAll: false }, (() => { try { return JSON.parse(store.get('ab_settings') || '{}'); } catch (e) { return {}; } })());
+const SET = Object.assign({ diff: 'normal', master: 80, music: 55, sfx: 80, voice: 85, amb: 15, cs: 100, unlockAll: false }, (() => { try { return JSON.parse(store.get('ab_settings') || '{}'); } catch (e) { return {}; } })());
 const saveSettings = () => store.set('ab_settings', JSON.stringify(SET));
 const DIFFS = { story: { label: 'Story', dmg: 0.55, hp: 0.8, note: 'Enemies hit softer and fall faster. For the story.' },
                 normal: { label: 'Normal', dmg: 1, hp: 1, note: 'The intended balance.' },
@@ -1537,7 +1539,53 @@ function explode(c) {
 // ================================================================== zones, events, objectives
 let subT = 0, toastT = 0;
 function setObjective(t) { $('objective').textContent = t; }
-function subtitle(t, s = 4) { if (!t) return; const el = $('subtitle'); el.textContent = t; el.classList.add('on'); subT = s; }
+// ================================================================== VOICES: recorded lines when they exist, built-in text-to-speech otherwise
+const VO = { busy: false, until: 0, queue: [], audio: null, voices: [], cast: {}, files: new Set(window.VOICE_FILES || []) };
+function voiceHash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h.toString(36); }
+function voiceWho(who) { let w = String(who || '').toUpperCase().replace(/\(.*?\)/g, '').replace(/[^A-Z ]/g, '').trim().split(/\s+/).filter(x => !/^(A|AN|THE|ANOTHER)$/.test(x))[0] || 'NARRATOR'; return (window.VOICE_ALIAS || {})[w] || w; }
+function voiceClean(t) { return String(t || '').replace(/[“”"]/g, '').replace(/\s+/g, ' ').trim(); }
+function voiceId(who, text) { return voiceWho(who).toLowerCase() + '-' + voiceHash(voiceClean(text)); }
+const FEMALE = /female|samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|jenny|aria|emma|hazel|catherine|nicky|joanna|salli|kimberly|ivy|amy|olivia|natasha|clara|martha|nora|zoe|shelley|sandy|flo|grandma/i;
+const MALE = /male|daniel|alex|fred|david|mark|arthur|tom|oliver|aaron|rishi|guy|ryan|thomas|george|james|brian|matthew|justin|joey|eddy|reed|rocko|grandpa|ralph|albert|bruce|junior/i;
+function voiceRank(v) { return (/natural|neural|online|premium|enhanced/i.test(v.name) ? 0 : /google/i.test(v.name) ? 1 : 2) + (v.localService === false ? 0 : 0.5); }
+function loadVoices() {
+  if (!window.speechSynthesis) return; const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); if (!all.length) return;
+  VO.voices = all.sort((a, b) => voiceRank(a) - voiceRank(b)); VO.cast = {}; const used = {};
+  const main = ['ASH', 'VANE', 'DANNY', 'MAYA', 'SARAH', 'NARRATOR'], cast = Object.entries(window.VOICE_CAST || {}).sort((a, b) => ((main.indexOf(a[0]) + 1) || 99) - ((main.indexOf(b[0]) + 1) || 99));
+  cast.forEach(([who, c]) => {   // give each character a different voice where the device has enough; the main cast picks first
+    const isG = v => c.g === 'f' ? FEMALE.test(v.name) && !/\bmale\b/i.test(v.name.replace(/female/i, '')) : MALE.test(v.name) && !FEMALE.test(v.name);
+    let pool = VO.voices.filter(isG); if (!pool.length) pool = VO.voices;
+    const accent = c.lang ? pool.filter(v => v.lang.replace('_', '-').startsWith(c.lang)) : [];
+    const pick = accent.find(v => !used[v.name]) || pool.find(v => !used[v.name]) || accent[0] || pool[Object.keys(VO.cast).length % pool.length];
+    used[pick.name] = 1; VO.cast[who] = pick; });
+}
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', loadVoices); }
+function voiceVol() { return Math.max(0, Math.min(1, (SET.master / 100) * ((SET.voice ?? 85) / 100))); }
+function stopVoice() { VO.queue = []; VO.busy = false; if (VO.audio) { VO.audio.pause(); VO.audio = null; } if (window.speechSynthesis) speechSynthesis.cancel(); }
+// say([[who, text], ...]): interrupts whatever is playing, then speaks the lines in order
+function say(lines) {
+  stopVoice(); if (voiceVol() <= 0) return;
+  VO.queue = lines.map(([w, t]) => [voiceWho(w), voiceClean(t)]).filter(([, t]) => /[a-z0-9]/i.test(t)); sayNext();
+}
+function sayNext() {
+  const ln = VO.queue.shift(); if (!ln) { VO.busy = false; return; }
+  const [who, text] = ln, id = voiceId(who, text); VO.busy = true; VO.until = performance.now() + 4000 + text.length * 120;   // safety: never hold a scene forever
+  if (VO.files.has(id)) { const a = new Audio('voices/' + id + '.mp3'); a.volume = voiceVol(); VO.audio = a; a.onended = a.onerror = () => { if (VO.audio === a) { VO.audio = null; sayNext(); } }; a.play().catch(() => a.onended()); return; }
+  if (!window.speechSynthesis) { VO.busy = false; return; }
+  if (!VO.voices.length) loadVoices();
+  const c = (window.VOICE_CAST || {})[who] || window.VOICE_CAST.THUG || {}, u = new SpeechSynthesisUtterance(text.replace(/\.\.\./g, '…'));
+  u.voice = VO.cast[who] || VO.cast.THUG || null; if (u.voice) u.lang = u.voice.lang; u.pitch = c.pitch ?? 1; u.rate = c.rate ?? 1; u.volume = voiceVol();
+  u.onend = u.onerror = () => sayNext(); try { speechSynthesis.speak(u); } catch (e) { VO.busy = false; VO.queue = []; }
+}
+function voiceBusy() { return VO.busy && performance.now() < VO.until; }
+// split a caption into who-says-what: NAME (radio): "line"  /  narration outside the quotes
+function sayCaption(t, narrate) {
+  const out = [], re = /([A-Z][A-Z.'’ ]*[A-Z])(?:\s*\([^)]*\))?:\s*"([^"]*)"/g; let m, at = 0;
+  while ((m = re.exec(t))) { const before = t.slice(at, m.index); if (narrate && /[a-z]/i.test(before)) out.push(['NARRATOR', before]); out.push([m[1], m[2]]); at = re.lastIndex; }
+  const rest = t.slice(at); if (narrate && /[a-z]/i.test(rest) && !/"/.test(rest)) out.push(['NARRATOR', rest]);
+  if (out.length) say(out);
+}
+function subtitle(t, s = 4, narrate = false) { if (t) sayCaption(String(t), narrate); if (!t) return; const el = $('subtitle'); el.textContent = t; el.classList.add('on'); subT = s; }
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); toastT = 1.1; }
 function activateZone(z) {
   for (const e of enemies) if (e.zone === z && e.alive) {
@@ -1549,7 +1597,7 @@ function inRect(r) { return P.x > r[0] && P.x < r[2] && P.z > r[1] && P.z < r[3]
 function checkZones() {
   for (const [z, x1, z1, x2, z2, obj, sub] of (D.zones || [])) {
     if (!inRect([x1, z1, x2, z2]) || zoneSeen.has(z)) continue;
-    zoneSeen.add(z); setObjective(obj); subtitle(sub);
+    zoneSeen.add(z); setObjective(obj); subtitle(sub, 4, true);
     if (!(G.quietZones || []).includes(z)) activateZone(z);
     if (z > checkpoint.zone) checkpoint = { zone: z, x: P.x, z: P.z };
     if (G.cutZone && G.cutZone[z] && state === 'play') { const zz = z; setTimeout(() => { if (state === 'play') { const bb = enemies.find(e => e.kind && e.kind !== 'kane_scripted' && e.zone === zz && e.alive); if (bb) bossRef = bb; playCut(G.cutZone[zz], resumePlay); } }, 350); }
@@ -1560,7 +1608,7 @@ function checkZones() {
   }
   (G.events || []).forEach((ev, i) => {
     if (firedEvents.has(i) || !inRect(ev.rect)) return; firedEvents.add(i);
-    if (ev.sub) subtitle(ev.sub); if (ev.toast) toast(ev.toast);
+    if (ev.sub) subtitle(ev.sub, 4, true); if (ev.toast) toast(ev.toast);
     if (ev.bt) { P.freeBT = ev.bt; } if (ev.focus) P.focus = Math.max(P.focus, ev.focus);
   });
 }
@@ -1639,15 +1687,15 @@ function nextShot() {
   if (!cut) return; cut.i++; cut.t = 0;
   if (cut.i >= cut.shots.length) return endCut();
   const sh = cut.shots[cut.i]; sh._a = anchorOf(sh.at || sh.to); sh._ash = sh.type === 'ots' ? anchorOf(sh.from || 'ash') : anchorOf('ash');
-  $('cineWho').textContent = sh.who || ''; $('cineText').textContent = sh.text || '';
+  $('cineWho').textContent = sh.who || ''; $('cineText').textContent = sh.text || ''; say([[sh.who || 'NARRATOR', sh.text || '']]);
 }
 function updateCut(rdt) {
   if (!cut || cut.kind !== 'cine') return; const sh = cut.shots[cut.i]; if (!sh) return;
   cut.t += rdt; const k = Math.min(1, cut.t / (sh.d || 3)); const [p, t] = shotCam(sh, k); cutCam = { p, t };
-  if (cut.t >= (sh.d || 3)) nextShot();
+  if (cut.t >= (sh.d || 3) && !voiceBusy()) nextShot();
 }
 function endCut() {
-  const c = cut; cut = null; cutCam = null; if (!c) return;
+  const c = cut; cut = null; cutCam = null; if (!c) return; stopVoice();
   $('comicImg').classList.remove('on'); $('comicCard').classList.remove('on');
   if (c.done) c.done(); else { state = 'play'; show(null); last = performance.now(); }
 }
@@ -1664,6 +1712,7 @@ function nextPanel() {
   $('comicWho').textContent = pn.who || ''; $('comicText').textContent = pn.text || '';
   img.classList.remove('on'); card.classList.remove('on', 'over'); card.textContent = ''; img.style.objectPosition = pn.focus || '50% 50%';
   const showCard = () => { card.textContent = pn.card || pn.text || ''; card.classList.add('on'); if (!pn.card) $('comicText').textContent = ''; };
+  { const ln = []; if (pn.card && (pn.title || !pn.img)) ln.push(['NARRATOR', pn.card.replace(/\n/g, '. ')]); if (pn.text) ln.push([pn.who || 'NARRATOR', pn.text]); say(ln); }
   if (pn.img) { const src = 'cutscenes/' + pn.img; img.onload = () => { if (cut && cut.panels[cut.i] === pn) { img.classList.add('on'); if (pn.title) { card.textContent = pn.card; card.classList.add('on', 'over'); } } }; img.onerror = showCard; img.src = src + '?v=1'; }
   else showCard();
   cut.pan = pn.pan || ['in', 'left', 'out', 'right'][cut.i % 4];
@@ -1673,7 +1722,7 @@ function updateComic(rdt) {
   cut.t += rdt; const d = pn.d || 6, k = Math.min(1, cut.t / d), img = $('comicImg');
   const sc = cut.pan === 'out' ? 1.14 - 0.12 * k : 1.02 + 0.12 * k, tx = cut.pan === 'left' ? 3 - 6 * k : cut.pan === 'right' ? -3 + 6 * k : 0;
   img.style.transform = `scale(${sc}) translateX(${tx}%)`;
-  if (cut.t >= d) nextPanel();
+  if (cut.t >= d && !voiceBusy()) nextPanel();
 }
 function cutAdvance(skipAll) { if (!cut) return; if (skipAll) { cut.i = 1e9; return endCut(); } if (cut.kind === 'comic') nextPanel(); else nextShot(); }
 $('cine').addEventListener('pointerdown', e => { if (e.target.id === 'cineSkip') return; e.preventDefault(); cutAdvance(false); });
@@ -1713,7 +1762,7 @@ function updateCar(rdt) {
     car.moving = 0.01; car.col.off = true; nav.rebuild(); $('timer').textContent = '';
     for (const e of enemies) if (e.kind === 'kane_scripted') { e.alive = false; hideEnemy(e, true); }
     for (const n of npcs) if (/daughter/i.test(n.name)) n.root.visible = false;
-    subtitle('The car tears off into the rain. One tail light glows red.'); setObjective('Clear the street'); sfx('x');
+    subtitle('The car tears off into the rain. One tail light glows red.', 4, true); setObjective('Clear the street'); sfx('x');
   }
 }
 
@@ -1742,7 +1791,7 @@ function updateKane(e, dt, dist, toP) {
   const frac = e.hp / e.maxHp, phase = k.escape ? 3 : frac > 0.66 ? 1 : 2;
   if (!k.escape && frac <= 0.33 || (!k.escape && e.hp <= 1)) { // phase 3: run for the boat
     k.escape = true; k.wp = 0; k.escapeT = 45; e.chargeTele = e.charge = 0; k.act = null; if (k.decal) { scene.remove(k.decal); k.decal = null; }
-    toast('KANE IS RUNNING FOR THE BOAT'); subtitle('The fuel drums go up. Kane limps for the jetty.');
+    toast('KANE IS RUNNING FOR THE BOAT'); subtitle('The fuel drums go up. Kane limps for the jetty.', 4, true);
     spawnAdds(['pistol','uzi','pistol'], e);
     explosives.filter(c => c.alive && c.z2 < -6).forEach((c, i) => after(0.3 + i * 0.5, () => explode(c)));
   }
@@ -2623,7 +2672,7 @@ function startDialog() {
   show('dialog'); setLine();
 }
 function setLine() {
-  $('dlgWho').textContent = dlgLines[dlg][0]; $('dlgLine').textContent = dlgLines[dlg][1];
+  $('dlgWho').textContent = dlgLines[dlg][0]; $('dlgLine').textContent = dlgLines[dlg][1]; say([[dlgLines[dlg][0], dlgLines[dlg][1]]]);
   if (endKind === 'cliffhanger' && !flags.scene && dlg === G.finale.laserAt && !finaleMeshes.length) {
     const d = npcs.find(n => n.buddy), [f1, f2] = G.finale.from;
     beam(f1[0], 7, f1[1], P.x, 1.35, P.z);
@@ -2706,14 +2755,14 @@ function renderSettings() {
   for (const k of Object.keys(DIFFS)) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', k === SET.diff); b.textContent = DIFFS[k].label;
     b.addEventListener('click', () => { SET.diff = k; saveSettings(); renderSettings(); }); seg.appendChild(b); }
   $('diffNote').textContent = DIFF().note + (state === 'paused' ? ' Takes effect on the next restart.' : '');
-  $('volMaster').value = SET.master; $('volMusic').value = SET.music; $('volSfx').value = SET.sfx; $('volAmb').value = SET.amb ?? 15; $('ctlSize').value = SET.cs; $('optUnlock').checked = SET.unlockAll;
+  $('volMaster').value = SET.master; $('volMusic').value = SET.music; $('volSfx').value = SET.sfx; $('volVoice').value = SET.voice ?? 85; $('volAmb').value = SET.amb ?? 15; $('ctlSize').value = SET.cs; $('optUnlock').checked = SET.unlockAll;
   $('unlockRow').hidden = !storageOK;
 }
 function applySettings() {
   document.documentElement.style.setProperty('--cs', SET.cs / 100); SR = 64 * SET.cs / 100;
   if (audio.master) { audio.master.gain.value = SET.master / 100; audio.music.gain.value = SET.music / 100 * 0.5; audio.sfx.gain.value = SET.sfx / 100; }
 }
-for (const [id, key] of [['volMaster', 'master'], ['volMusic', 'music'], ['volSfx', 'sfx'], ['volAmb', 'amb'], ['ctlSize', 'cs']]) $(id).addEventListener('input', e => { SET[key] = +e.target.value; saveSettings(); applySettings(); });
+for (const [id, key] of [['volMaster', 'master'], ['volMusic', 'music'], ['volSfx', 'sfx'], ['volVoice', 'voice'], ['volAmb', 'amb'], ['ctlSize', 'cs']]) $(id).addEventListener('input', e => { SET[key] = +e.target.value; saveSettings(); applySettings(); });
 $('optUnlock').addEventListener('change', e => { SET.unlockAll = e.target.checked; saveSettings(); renderMissionList(); });
 function openSettings(from) { settingsFrom = from; renderSettings(); renderFireModes(); show('settings'); }
 $('setBtn').addEventListener('click', () => openSettings('title'));
@@ -3004,7 +3053,7 @@ function boot() {
   loadAshModel(); loadEnemyModels(); loadStoryModels();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
-window.__game = { theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
