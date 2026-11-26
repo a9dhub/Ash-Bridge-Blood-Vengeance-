@@ -15,7 +15,7 @@ window.CUTSCENES = {
   'm4-confession': { panels: [
     { img: 'm4-1.jpg', card: 'Danny.', text: 'Barricaded behind a fridge, bleeding, gun shaking in his hand.', d: 5 },
     { img: 'm4-2.jpg', who: 'DANNY', card: '"I stole his ledger."', text: '"Every judge. Every cop he owns. I thought it would make us even."', d: 6 },
-    { img: 'm4-3.jpg', who: 'ASH', card: '"We get her back."', text: 'Two brothers. One debt. No more running.', d: 5.5 },
+    { img: 'm4-3.jpg', who: 'ASH', card: '"We get her back."', text: '"We get her back. Together."', d: 5.5 },
   ] },
   'm6-window': { panels: [
     { img: 'm6-1.jpg', card: 'Maya.', text: 'A small face pressed to the glass as the helicopter climbs into the storm.', d: 6 },
