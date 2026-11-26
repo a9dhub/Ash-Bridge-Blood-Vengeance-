@@ -153,6 +153,22 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 .tlist button { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(255,255,255,.03); color: var(--paper); font: 500 15px var(--ui); text-align: left; cursor: pointer; min-height: 44px; }
 .tlist button:hover, .tlist button:focus-visible { border-color: var(--amber); background: rgba(255,177,74,.08); }
 .tlist small { font: 600 11px var(--ui); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+#vs .vscard { width: min(820px, 100%); }
+#vs .vsh { font: 400 18px var(--display); color: var(--amber); letter-spacing: .08em; margin: 6px 0 0; text-align: left; }
+#vs .seg.wrap { flex-wrap: wrap; }
+.vsnick { display: flex; align-items: center; gap: 10px; justify-content: center; font: 600 14px var(--ui); color: var(--dim); }
+.vsnick input { font: 500 16px var(--ui); color: var(--paper); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); border-radius: 4px; padding: 8px 10px; width: 12em; }
+#vsMatches:empty::before { content: "No open matches yet. Host one, or ask a friend to."; color: var(--dim); font: 500 14px var(--ui); }
+#vsBoard { position: fixed; top: calc(58px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 10px; list-style: none; z-index: 3; pointer-events: none;
+  background: rgba(8,6,10,.62); border: 1px solid rgba(255,255,255,.14); border-radius: 4px; font: 600 13px var(--ui); color: var(--paper); min-width: 170px; }
+#vsBoard li { display: flex; justify-content: space-between; gap: 14px; padding: 1px 0; }
+#vsBoard li.me { color: var(--amber); }
+#vsBoard li.head { font: 600 11px var(--ui); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+#vsMsg { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
+#vsMsg[hidden] { display: none; }
+#vsMsg .vsbox { text-align: center; padding: 18px 26px; background: rgba(8,6,10,.7); border-radius: 6px; pointer-events: auto; max-width: 90vw; }
+#vsMsg .vsbig { font: 400 clamp(26px, 5vw, 46px) var(--display); color: var(--paper); letter-spacing: .08em; }
+#vsMsg .vssmall { font: 500 15px var(--ui); color: var(--dim); margin: 6px 0 10px; white-space: pre-line; }
 .missions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; text-align: left; }
 .mission { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; background: rgba(255,255,255,.03); min-width: 0; }
 .mission .act { font: 600 12px var(--ui); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; display: flex; justify-content: space-between; }
@@ -231,7 +247,8 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
   <canvas id="minimap" width="320" height="320" aria-label="Map. Tap to show the whole level."></canvas>
   <div id="standoff" hidden><div class="band"></div><div class="ring"></div><div class="slabel">DRAW!</div></div>
   <div id="bossbar" hidden><div class="label" id="bossName"></div><div class="bar"><i id="bossFill"></i></div></div>
-  <div id="subtitle"></div>
+  <ol id="vsBoard" hidden></ol>
+<div id="subtitle"></div>
   <div id="toast"></div>
   <div id="hint"></div>
 </div>
@@ -254,10 +271,26 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <div class="eyebrow">A top-down noir shooter</div>
     <h1>Ash <span>Bridge</span></h1>
     <p class="brief">They came for your brother's debt and took your daughter. Four pistols, two thigh holsters, one red cap. Pick a mission.</p>
-    <div class="row"><button class="btn" id="continueBtn">Continue</button><button class="btn ghost" id="theatreBtn">Cutscenes</button><button class="btn ghost" id="howBtn">How to play</button><button class="btn ghost" id="setBtn">Settings</button></div>
+    <div class="row"><button class="btn" id="continueBtn">Continue</button><button class="btn" id="vsBtn">VS Mode</button><button class="btn ghost" id="theatreBtn">Cutscenes</button><button class="btn ghost" id="howBtn">How to play</button><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="missions" id="missionList"></div>
   </div>
 </div>
+<div class="screen" id="vs" hidden>
+  <div class="card vscard">
+    <div class="eyebrow">Online battle</div>
+    <h2>VS Mode</h2>
+    <p class="brief" id="vsStatus">Connecting…</p>
+    <label class="vsnick" for="vsNick">Your name <input id="vsNick" maxlength="14" autocomplete="off" spellcheck="false"></label>
+    <div class="optrow">Fighter<div class="seg wrap" role="radiogroup" aria-label="Fighter" id="vsSkin"></div></div>
+    <h3 class="vsh">Open matches</h3>
+    <div class="tlist" id="vsMatches"></div>
+    <h3 class="vsh">Host a match</h3>
+    <div class="optrow">Level<div class="seg wrap" role="radiogroup" aria-label="Level" id="vsLevel"></div></div>
+    <div class="optrow">First to<div class="seg" role="radiogroup" aria-label="Kills to win" id="vsKills"></div></div>
+    <div class="row"><button class="btn" id="vsHost">Host match</button><button class="btn ghost" id="vsSolo">Practise alone</button><button class="btn ghost" id="vsBack">Back</button></div>
+  </div>
+</div>
+<div id="vsMsg" hidden><div class="vsbox"><div class="vsbig" id="vsMsgBig"></div><div class="vssmall" id="vsMsgSmall"></div><div class="row" id="vsMsgBtns"></div></div></div>
 <div class="screen" id="theatre" hidden>
   <div class="card theatrecard">
     <div class="eyebrow">Watch the story</div>
@@ -1309,6 +1342,7 @@ function updateWeaponHud() {
 function aimHeld() { return mouse.down || fireHeld || (stickR.id !== null && Math.hypot(stickR.vx, stickR.vy) > 0.3); }
 // ---------- SWITCH BROTHERS: the one you leave keeps fighting beside you
 function switchBrother() {
+  if (VS.on) return;
   if (!G.switchable || !flags.danny || state !== 'play' || P.jump || P.melee || deadEye || standoff) return;
   const n = npcs.find(n => n.buddy); if (!n || !n.model) return;
   const other = n.model, mine = ash, ox = n.root.position.x, oz = n.root.position.z;
@@ -1393,11 +1427,13 @@ function jump() {
   sfx('h'); if (slow) toast('SHOOT-DODGE');
 }
 function toggleBT() {
+  if (VS.on) return;
   if (deadEye) return;
   if (bt) bt = false; else if (P.focus >= 20) { bt = true; toast('BULLET TIME'); } else toast('NEED FOCUS');
 }
 const targetable = e => e.alive && !e.hidden && !e.invuln;
 function startDeadEye() {
+  if (VS.on) return;
   if (deadEye || standoff) return;
   if (P.focus < 100) { toast('DEAD-EYE NEEDS FULL FOCUS'); return; }
   const t = enemies.filter(e => targetable(e) && Math.hypot(e.x-P.x, e.z-P.z) < 18 && (e.flying || los(P.x, P.z, e.x, e.z, null, true)))
@@ -1457,6 +1493,7 @@ function fireWeapon() {
   for (let i = 0; i < W.pellets; i++)
     spawnBullet(wp.x, wp.z, P.aimA + (Math.random()-0.5)*W.spread*2, W.speed * (W.pellets > 1 ? 0.85 + Math.random()*0.3 : 1), W.dmg, 'p',
       { life: W.life, w: P.weapon, pierce: W.pierce, col: W.col, knock: W.knock });
+  if (VS.on) vsShot(wp.x, wp.z, P.aimA, P.weapon);
   sfx(W.sfx); flashLight.position.set(wp.x, 1.6, wp.z); flashLight.intensity = P.weapon === 'shotgun' ? 6 : 3; flashLight.color.setHex(0xffc070);
   spark(wp.x, 1.5, wp.z, 0xffd070, P.weapon === 'shotgun' ? 6 : 2, 1.5);
   if (P.weapon !== 'shotgun' || Math.random() < 0.5) ejectCasing(wp.x, 1.4, wp.z, P.aimA); if (stats.shots % 3 === 0 || P.weapon === 'shotgun') puff(wp.x, 1.5, wp.z);
@@ -1476,6 +1513,7 @@ function finishReload() {
 
 // ================================================================== damage
 function hurtPlayer(d) {
+  if (VS.on) return vsHurt(d, null);
   if (P.inv > 0 || state !== 'play') return;
   d *= DIFF().dmg;
   P.hp -= d; stats.taken += d; P.hurtT = 0.35; P.lastHit = 0; shake = Math.max(shake, 0.25); sfx('h');
@@ -1483,6 +1521,7 @@ function hurtPlayer(d) {
 }
 function damageEnemy(e, d, raw, w, bvx, bvz) {
   if (!e.alive || e.hidden) return;
+  if (e.remote) { vsHit(e, d); return; }
   if (e.invuln) { spark(e.x, 1.5, e.z, 0x999999, 2, 2); if (!flags.kaneTold) { flags.kaneTold = true; subtitle('You can\'t stop Kane from here. Clear the street.'); } return; }
   let mult = 1;
   if (!raw) {
@@ -2368,10 +2407,10 @@ function step(rdt) {
     else { subtitle((G.collectibles || {})[p.name] || p.name, 5); toast('FOUND: ' + p.name.toUpperCase()); }
     p.taken = true; scene.remove(p.mesh); sfx('h');
   }
-  updateTrain(wdt); updateTwinsGlobal(wdt); updateWaves(rdt); updateVault(rdt); updateStandoff(rdt);
+  if (!VS.on) { updateTrain(wdt); updateTwinsGlobal(wdt); updateWaves(rdt); updateVault(rdt); updateStandoff(rdt); }
   if (flags.daughterRun) { const d8 = npcs.find(n => /daughter/i.test(n.name)); if (d8) { const p = d8.root.position, s2 = G.hostage.safe, dx = s2[0] - p.x, dz = s2[1] - p.z, dd = Math.hypot(dx, dz);
     if (dd > 0.3) { p.x += dx / dd * 4 * rdt; p.z += dz / dd * 4 * rdt; d8.root.rotation.y = Math.atan2(dx, dz); } else flags.daughterRun = false; } }
-  checkZones(); updateCar(rdt); checkStairs(); updateFires(rdt); updateFollower(rdt);
+  if (!VS.on) { checkZones(); updateCar(rdt); } checkStairs(); updateFires(rdt); updateFollower(rdt);
   if (G.end && G.end.kind === 'cliffhanger' && !flags.ended && flags.danny && zoneSeen.has(G.end.zone)) {
     if (!flags.edgeTold && !enemies.some(e => e.alive && !e.hidden && e.zone === G.end.zone)) { flags.edgeTold = true; setObjective('Get Danny to the fire escape'); subtitle('Roof clear. The fire escape is on the north edge.'); }
     if (flags.edgeTold && inRect(G.end.rect)) endMission('cliffhanger', 0.4);
@@ -2388,7 +2427,7 @@ function step(rdt) {
   for (let i = cranePending.length - 1; i >= 0; i--) { const cp = cranePending[i]; cp.t -= wdt; cp.decal.material.opacity = 0.25 + 0.25 * Math.sin(stats.t * 20);
     if (cp.t <= 0) { cranePending.splice(i, 1); dropContainer(cp); } }
   flood -= rdt; if (flood <= 0) { flood = 0.25; nav.flood(P.x, P.z); }
-  for (const e of enemies) updateEnemy(e, wdt);
+  for (const e of enemies) if (!e.remote) updateEnemy(e, wdt);
   // bullets
   for (const b of bullets) {
     if (!b.alive) continue; b.life -= wdt; if (b.life <= 0) { b.alive = false; b.mesh.visible = false; continue; }
@@ -2406,7 +2445,7 @@ function step(rdt) {
           if (b.knock && !hitE.kind && hitE.alive) moveActor(hitE, b.vx / 34 * b.knock, b.vz / 34 * b.knock, hitE.r);
           if (b.pierce > 0) { b.pierce--; (b.hitSet = b.hitSet || new Set()).add(hitE); } else { b.alive = false; break; }
         }
-      } else if (Math.hypot(P.x-b.x, P.z-b.z) < P.r + 0.1 && P.inv <= 0) {
+      } else if (b.from !== 'v' && Math.hypot(P.x-b.x, P.z-b.z) < P.r + 0.1 && P.inv <= 0) {
         b.alive = false;
         if (b.hook && b.hook.alive) { const h = b.hook, a = Math.atan2(P.x - h.x, P.z - h.z); hurtPlayer(b.dmg); toast('HOOKED');
           P.x = h.x + Math.sin(a) * 1.6; P.z = h.z + Math.cos(a) * 1.6; circleResolve(P, P.r); after(0.35, () => { if (h.alive && Math.hypot(P.x-h.x, P.z-h.z) < 2.4) { P.inv = 0; hurtPlayer(12); } }); }
@@ -2557,7 +2596,7 @@ function render(rdt) {
   { const sw = $('switchBtn'), can = !!(G.switchable && flags.danny && state === 'play'); sw.hidden = !can; if (can) sw.textContent = flags.playing === 'danny' ? '⇄ ASH' : '⇄ DANNY'; }
   meleeUiT -= rdt; if (meleeUiT <= 0) { meleeUiT = 0.1; const mt = state === 'play' && meleeTarget(); $('bMelee').classList.toggle('show', !!mt); $('bMelee').textContent = mt && mt.stealthy && !mt.active && flags.dark ? 'SILENT' : 'MELEE'; }
   blob.position.set(P.x, 0.03, P.z); blob.scale.setScalar(1 - Math.min(0.5, P.y * 0.5)); blob.material.opacity = 0.42 - P.y * 0.18;
-  ash.root.visible = !(P.inv > 0 && !J && Math.floor(stats.t * 20) % 2 && state === 'play' && P.inv < 0.9);
+  ash.root.visible = !(VS.on && (VS.skin !== 'vs_ash' || state === 'vsdead')) && !(P.inv > 0 && !J && Math.floor(stats.t * 20) % 2 && state === 'play' && (P.inv < 0.9 || VS.on));
   const portrait = innerHeight > innerWidth, H = portrait ? 21 : 15.5, back = portrait ? 9 : 9.5;
   const lead = portrait ? 1.2 : 2.2, tx = P.x + Math.sin(P.aimA) * lead, tz = P.z + Math.cos(P.aimA) * lead * 0.6 + (portrait && isTouch ? 4 : 0); // upright phones: keep Ash above the thumb controls
   let cx = tx, cz = tz, ch = H;
@@ -2604,7 +2643,8 @@ function frame(now) {
   updateWeather(rdt); updateMusic(rdt);
   if (state === 'play') step(rdt);
   if (state === 'cutscene') { updateCut(rdt); updateComic(rdt); }
-  const live = state === 'play' || (state === 'cutscene' && cut && cut.kind === 'cine');
+  if (VS.on) vsUpdate(rdt);
+  const live = state === 'play' || (VS.on && /^(vsdead|vsover|paused)$/.test(state)) || (state === 'cutscene' && cut && cut.kind === 'cine');
   render(live ? rdt : (flags.vaneLift ? rdt : 0));
   updateAshGLB(live ? rdt : 0); updateEnemyGLBs(live ? rdt * (state === 'play' ? timeScale : 1) : 0); updateStoryGLBs(live ? rdt : 0);
   requestAnimationFrame(frame);
@@ -2613,7 +2653,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = i
 addEventListener('resize', resize);
 
 // ================================================================== screens
-function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic','theatre']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
+function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic','theatre','vs']) $(s).hidden = s !== id; $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
 // ---------- CUTSCENE THEATRE: watch any scene without playing. In-engine scenes build their mission and stage it.
 let theatreQueue = null;
 function renderTheatre() {
@@ -2648,6 +2688,220 @@ function theatreNext() {
 $('theatreBtn').addEventListener('click', openTheatre);
 $('theatreBack').addEventListener('click', () => { theatreQueue = null; show('title'); });
 $('theatreAll').addEventListener('click', () => theatreRun(window.CUT_THEATRE || []));
+// ================================================================== VS MODE: online battles in any level (the page's `room` capability)
+// Each player shares one presence object (~30/s): position, aim, health, recent shots, and running totals of the damage
+// they've dealt to each opponent and who killed them. The shooter decides hits; the victim reads the totals and takes the
+// difference, so a dropped update never loses a hit. Matches live in named rooms "vs-<code>"; the lobby lists open ones.
+const VS_SKINS = [['vs_ash', 'Ash'], ['vs_danny', 'Danny'], ['kane', 'Kane'], ['brutus', 'Brutus'], ['twin', 'Rook'], ['vane', 'Vane'], ['pistol', 'Pistol thug'], ['uzi', 'Uzi goon'], ['shotgun', 'Enforcer'], ['rifle', 'Rifle merc']];
+const VS_KILLS = [5, 10, 15, 20];
+const VS = { on: false, room: null, roomTried: false, lobby: null, match: null, code: '', host: false, cfg: null, round: 0, me: '', av: {}, self: null, seq: 0, shots: [], dm: {}, kl: {}, deaths: 0,
+  seenDm: {}, seenShot: {}, seenKl: {}, lastBy: null, lastByT: 0, deadT: 0, sendT: 0, boardT: 0, lobbyT: 0, over: false, solo: false, level: 1, kills: 10, unsub: [] };
+try { VS.nick = localStorage.getItem('ab_nick') || ''; VS.skin = localStorage.getItem('ab_skin') || 'vs_ash'; VS.level = +(localStorage.getItem('ab_vslevel') || 1); } catch (e) {}
+if (!VS_SKINS.some(k => k[0] === VS.skin)) VS.skin = 'vs_ash';
+const vsName = () => (VS.nick || '').trim() || 'Player';
+const r2 = v => Math.round(v * 100) / 100;
+let vsRoomP = null;
+function vsGetRoom() {
+  if (!vsRoomP) vsRoomP = (window.claude && typeof window.claude.use === 'function' ? Promise.resolve(window.claude.use('room')) : Promise.resolve(null)).catch(() => null);
+  return vsRoomP;
+}
+function vsSeg(id, items, cur, pick) {
+  const box_ = $(id); box_.innerHTML = '';
+  for (const [k, label] of items) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === cur)); b.textContent = label;
+    b.addEventListener('click', () => { pick(k); vsSeg(id, items, k, pick); }); box_.appendChild(b); }
+}
+async function vsOpen() {
+  state = 'title'; show('vs'); $('vsNick').value = VS.nick || '';
+  vsSeg('vsSkin', VS_SKINS, VS.skin, k => { VS.skin = k; try { localStorage.setItem('ab_skin', k); } catch (e) {} });
+  vsSeg('vsLevel', Object.keys(MISSIONS).map(Number).sort().map(n => [n, n + '. ' + MISSIONS[n].game.title]), VS.level, k => { VS.level = k; try { localStorage.setItem('ab_vslevel', k); } catch (e) {} });
+  vsSeg('vsKills', VS_KILLS.map(k => [k, k + ' kills']), VS.kills, k => { VS.kills = k; });
+  $('vsStatus').textContent = 'Connecting…'; $('vsHost').disabled = true;
+  const room = await vsGetRoom(); VS.room = room;
+  if (!room) { $('vsStatus').textContent = 'Online play isn\'t available here. Open the game on claude.ai while signed in, and share it with your friends (Share menu) so they can join. You can still practise alone.'; vsRenderMatches(); return; }
+  $('vsHost').disabled = false;
+  if (!VS.lobby) { VS.lobby = true; room.onPeers(() => { if (!$('vs').hidden) vsRenderMatches(); }, () => {}); room.presence({ vs: null }).catch(() => {}); }
+  vsRenderMatches();
+}
+function vsRenderMatches() {
+  const list = $('vsMatches'); list.innerHTML = '';
+  if (!VS.room) { $('vsStatus').textContent = $('vsStatus').textContent; return; }
+  const peers = VS.room.peers(), people = peers.filter(p => p.kind === 'viewer').length;
+  $('vsStatus').textContent = people > 1 ? `${people} people have the game open right now. Host a match, or join one below.` : 'You\'re the only one here right now. Host a match and tell your friends to open VS Mode.';
+  for (const p of peers) { const v = p.presence && p.presence.vs; if (!v || !v.c || p.sameTab) continue;
+    const m = MISSIONS[v.m] ? MISSIONS[v.m].game.title : 'Level ' + v.m, b = document.createElement('button'); b.type = 'button';
+    const sm = document.createElement('small'); sm.textContent = `${String(v.host || 'Someone').slice(0, 14)}'s match · ${v.n || 1}/8 · first to ${v.kt}`; b.appendChild(sm);
+    b.appendChild(document.createTextNode(m)); b.addEventListener('click', () => vsJoin(String(v.c))); list.appendChild(b); }
+}
+function vsSaveNick() { VS.nick = $('vsNick').value.replace(/[^\w .'-]/g, '').slice(0, 14).trim(); try { localStorage.setItem('ab_nick', VS.nick); } catch (e) {} }
+async function vsHost() {
+  vsSaveNick(); const code = Math.random().toString(36).slice(2, 7);
+  VS.host = true; await vsEnter(code, { m: VS.level, kt: VS.kills, round: 1 });
+}
+async function vsJoin(code) { vsSaveNick(); VS.host = false; await vsEnter(code, null); }
+function vsSolo() { vsSaveNick(); VS.host = true; VS.solo = true; VS.code = ''; VS.match = null; VS.on = true; vsBegin({ m: VS.level, kt: VS.kills, round: 1 }); }
+async function vsEnter(code, cfg) {
+  initAudio(); if (actx && actx.state === 'suspended') actx.resume();
+  VS.code = code; VS.solo = false; VS.cfg = null; $('vsStatus').textContent = 'Joining…';
+  try { VS.match = await VS.room.join('vs-' + code); } catch (e) { $('vsStatus').textContent = 'Couldn\'t join that match (' + (e && e.code || 'error') + '). Try again.'; return; }
+  VS.on = true;
+  if (cfg) vsBegin(cfg);
+  else { // a joiner waits for the host's settings
+    VS.waitT = 8; $('vsStatus').textContent = 'Joining… waiting for the host.'; }
+}
+function vsBegin(cfg) {
+  VS.cfg = { m: cfg.m, kt: cfg.kt, round: cfg.round }; VS.round = cfg.round; VS.over = false;
+  buildLevel(cfg.m); vsSetupLevel(); state = 'play'; show(null); last = performance.now();
+  if (VS.room && VS.host && VS.match) VS.room.presence({ vs: { c: VS.code, m: cfg.m, kt: cfg.kt, n: 1, host: vsName() } }).catch(() => {});
+  toast(VS.solo ? 'PRACTICE' : 'FIRST TO ' + cfg.kt + ' KILLS'); vsSpawn(true);
+}
+function vsResetRound() { VS.dm = {}; VS.kl = {}; VS.deaths = 0; VS.seenDm = {}; VS.seenKl = {}; VS.over = false; $('vsMsg').hidden = true; }
+function vsSetupLevel() {
+  setupLevel(true); vsResetRound(); VS.shots = []; VS.seenShot = {};
+  enemies.forEach(clearEnemy); enemies = []; npcs.forEach(n => scene.remove(n.root)); npcs = [];
+  flags = { vs: true, playing: 'ash' }; timers = []; radio = null; standoff = null; bt = false; deadEye = null; timeScale = 1; P.focus = 0;
+  if (train) { train.cars.forEach(c => { c.off = true; c.prop.visible = false; }); train = null; }
+  for (const c of colliders) { c.smash = false; c.breakable = false; } explosives.forEach(c => { c.alive = false; });   // nothing breaks: every player must see the same level
+  pickups = pickups.filter(p => { if (p.kind === 'health' || p.kind === 'ammo' || p.kind === 'flak') return true; scene.remove(p.mesh); return false; });
+  P.inv_ = { pistols: { mag: 32, reserve: Infinity } }; for (const w of ['uzis', 'shotgun', 'rifle']) P.inv_[w] = { mag: WEAPONS[w].mag, reserve: WEAPONS[w].mag * 3 };
+  equip('pistols', true); updateWeaponHud();
+  $('bossbar').hidden = true; $('timer').textContent = ''; $('heroName').textContent = vsName().toUpperCase(); setObjective(VS.solo ? 'Practice: explore the level' : 'First to ' + VS.cfg.kt + ' kills');
+  for (const id of ['bBT', 'bDead', 'bSwap', 'switchBtn', 'foes', 'focusBar']) if ($(id)) $(id).style.display = 'none'; $('restartBtn').style.display = 'none';
+  $('vsBoard').hidden = VS.solo;
+  // your own fighter: Ash uses his full model; any other fighter rides on Ash's invisible logic body
+  if (VS.self) { scene.remove(VS.self.m.root); VS.self = null; }
+  ashModel.root.visible = VS.skin === 'vs_ash';
+  if (VS.skin !== 'vs_ash') { VS.self = vsMakeBody(VS.skin, null); VS.self.self = true; }
+}
+function vsMakeBody(skin, label) {
+  const m = makeThug('pistol'); scene.add(m.root);
+  const e = { remote: true, skin: VS_SKINS.some(k => k[0] === skin) ? skin : 'pistol', type: 'pistol', id: 'vs', cfg: { scale: 1 }, x: P.x, z: P.z, tx: P.x, tz: P.z, r: 0.45, hp: 100, maxHp: 100,
+    alive: true, active: true, hidden: false, los: false, m, face: 0, y: 0, k: {}, flash: 0, hitT: 0 };
+  if (label) { const t = textSprite(label, '#ffb14a', 0.48); t.position.y = 2.45; t.material.depthTest = false; t.renderOrder = 8; m.root.add(t); e.tag = t; }
+  loadEnemyModel(e.skin); attachEnemyGLB(e); return e;
+}
+function vsRevive(e) {
+  e.alive = true; const G2 = e.glb; if (!G2) return;
+  G2.dead = false; if (G2.act.die) G2.act.die.stop(); G2.root.rotation.x = 0; G2.root.position.y = 0; if (G2.gun) G2.gun.visible = true;
+  for (const k in G2.w) if (G2.act[k]) { G2.act[k].stop(); G2.act[k].play(); G2.act[k].setEffectiveWeight(k === 'idle' ? 1 : 0); G2.w[k] = k === 'idle' ? 1 : 0; }
+  if (G2.act.idle && ENEMY_MODELS[e.skin] && ENEMY_MODELS[e.skin].freezeIdle) { G2.act.idle.time = enemyModels[e.skin].aimHold; G2.act.idle.timeScale = 0; }
+}
+// spawn on open floor, as far as possible from everyone else
+function vsSpawnPoint() {
+  const others = Object.values(VS.av).filter(a => a.alive).map(a => [a.x, a.z]); let best = null, bs = -1;
+  const rects = walkRects.filter(r => r[2] - r[0] > 2.4 && r[3] - r[1] > 2.4), area = r => (r[2] - r[0]) * (r[3] - r[1]), tot = rects.reduce((a, r) => a + area(r), 0);
+  for (let i = 0; i < 60; i++) {
+    let k = Math.random() * tot, r = rects[0]; for (const q of rects) { k -= area(q); if (k <= 0) { r = q; break; } }
+    const x = r[0] + 1.2 + Math.random() * (r[2] - r[0] - 2.4), z = r[1] + 1.2 + Math.random() * (r[3] - r[1] - 2.4);
+    if ([[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]].some(([a, b]) => pointHit(x + a, z + b))) continue;
+    const sc = others.length ? Math.min(...others.map(([ox, oz]) => Math.hypot(ox - x, oz - z))) : Math.random() * 10; if (sc > bs) { bs = sc; best = { x, z }; } }
+  return best || { x: D.ash.x, z: D.ash.z };
+}
+function vsSpawn(first) {
+  const sp = vsSpawnPoint(); P.x = sp.x; P.z = sp.z; P.y = 0; P.vx = P.vz = 0; P.jump = null; P.hp = 100; P.inv = first ? 3 : 2.5; P.reload = 0;
+  for (const w of ['uzis', 'shotgun', 'rifle']) P.inv_[w] = { mag: WEAPONS[w].mag, reserve: WEAPONS[w].mag * 3 }; P.inv_.pistols.mag = 32; updateWeaponHud();
+  VS.deadT = 0; $('vsMsg').hidden = true; if (VS.skin === 'vs_ash') ashModel.root.visible = true; if (VS.self) vsRevive(VS.self);
+  if (state === 'vsdead') { state = 'play'; last = performance.now(); }
+}
+function vsHit(e, d) {    // my bullet / melee hit another player: add it to my running total for them
+  if (e.self || e.inv) return; VS.dm[e.peer] = (VS.dm[e.peer] || 0) + Math.max(1, Math.round(d)); e.hitT = 0.16;
+  spark(e.x, 1.4, e.z, 0xc01020, 3, 3); P.lastHitMark = 0.12;
+}
+function vsHurt(d, from) {
+  if (!(state === 'play' || state === 'paused') || P.inv > 0 || VS.deadT > 0 || VS.over) return;
+  P.hp -= d; P.hurtT = 0.35; P.lastHit = 0; shake = Math.max(shake, 0.22); sfx('h');
+  if (from) { VS.lastBy = from; VS.lastByT = stats.t; }
+  if (P.hp <= 0) vsDie(from || (stats.t - VS.lastByT < 5 ? VS.lastBy : null));
+}
+function vsDie(killer) {
+  P.hp = 0; VS.deaths++; if (killer) VS.kl[killer] = (VS.kl[killer] || 0) + 1;
+  if (state === 'paused') show(null);
+  state = 'vsdead'; VS.deadT = 3; VS.deadUntil = performance.now() + 3000; spark(P.x, 1.2, P.z, 0x8a0a14, 14, 5); splat(P.x, P.z, 0.9); sfx('x');
+  ashModel.root.visible = false; if (VS.self) VS.self.alive = false;
+  const who = killer && VS.match ? ((VS.match.peers().find(p => p.peer === killer) || {}).presence || {}).n : null;
+  vsMsg('ELIMINATED', (who ? 'by ' + String(who).slice(0, 14) + '\n' : '') + 'Back in 3…', []);
+  vsSend(true);
+}
+function vsMsg(big, small, btns) {
+  $('vsMsgBig').textContent = big; $('vsMsgSmall').textContent = small; const row = $('vsMsgBtns'); row.innerHTML = '';
+  for (const [label, fn, ghost] of btns) { const b = document.createElement('button'); b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = label; b.addEventListener('click', fn); row.appendChild(b); }
+  $('vsMsg').hidden = false;
+}
+function vsShot(x, z, a, w) { VS.shots.push([++VS.seq, r2(x), r2(z), Math.round(a * 1000) / 1000, WORDER.indexOf(w)]); if (VS.shots.length > 6) VS.shots.shift(); }
+function vsSend(force) {
+  if (!VS.match) return; if (!force && performance.now() - VS.sendT < 33) return; VS.sendT = performance.now();
+  VS.match.presence({ n: vsName(), s: VS.skin, x: r2(P.x), z: r2(P.z), y: r2(P.y), a: Math.round(P.aimA * 1000) / 1000, w: WORDER.indexOf(P.weapon),
+    hp: Math.max(0, Math.round(P.hp)), dead: state === 'vsdead' ? 1 : 0, inv: P.inv > 0 ? 1 : 0, r: VS.round, sh: VS.shots, dm: VS.dm, kl: VS.kl, d: VS.deaths, cfg: VS.host ? VS.cfg : null }).catch(() => {});
+}
+function vsUpdate(rdt) {
+  if (VS.match && !VS.cfg) {   // joining: take the host's settings
+    const h = VS.match.peers().find(p => p.presence && p.presence.cfg && !p.sameTab);
+    if (h) { const c = h.presence.cfg; if (MISSIONS[c.m]) vsBegin({ m: +c.m, kt: Math.max(1, Math.min(50, +c.kt || 10)), round: +c.round || 1 }); }
+    else if ((VS.waitT -= rdt) <= 0) { vsLeave(); $('vsStatus').textContent = 'That match has ended. Host a new one?'; }
+    return;
+  }
+  if (!VS.cfg) return;
+  // my fighter's body follows Ash's logic body
+  if (VS.self) { const e = VS.self; e.x = P.x; e.z = P.z; e.face = P.yaw; e.los = P.lastShot < 0.7 || P.melee; e.m.root.position.set(P.x, P.y, P.z); e.m.root.rotation.y = P.yaw; e.hidden = false; e.m.root.visible = !(P.inv > 0 && state === 'play' && Math.floor(performance.now() / 50) % 2); }
+  if (state === 'vsdead' && performance.now() >= VS.deadUntil) vsSpawn(false);   // real time, so a slow or hidden tab still comes back
+  // respawning pickups
+  for (const p of pickups) { if (p.taken && !p.back) p.back = stats.t + 20; if (p.taken && p.back && stats.t > p.back) { p.taken = false; p.back = 0; scene.add(p.mesh); } }
+  if (!VS.match) return;
+  const peers = VS.match.peers(), mine = peers.find(p => p.isMe && p.sameTab); if (mine) VS.me = mine.peer;
+  const live = new Set();
+  for (const p of peers) {
+    if (p.sameTab || p.kind !== 'viewer') continue; const pr = p.presence || {}; if (typeof pr.x !== 'number' || typeof pr.z !== 'number') continue; live.add(p.peer);
+    let av = VS.av[p.peer];
+    if (av && av.skin !== pr.s && VS_SKINS.some(k => k[0] === pr.s)) { av.m.root.removeFromParent(); enemies.splice(enemies.indexOf(av), 1); av = null; }
+    if (!av) { av = VS.av[p.peer] = vsMakeBody(pr.s, String(pr.n || 'Player').slice(0, 14)); av.peer = p.peer; av.x = av.tx = pr.x; av.z = av.tz = pr.z; enemies.push(av); VS.seenShot[p.peer] = Math.max(0, ...(pr.sh || []).map(s => s[0])); }
+    av.tx = pr.x; av.tz = pr.z; av.inv = !!pr.inv; av.n = String(pr.n || 'Player').slice(0, 14);
+    av.x += (av.tx - av.x) * Math.min(1, rdt * 14); av.z += (av.tz - av.z) * Math.min(1, rdt * 14); if (Math.hypot(av.tx - av.x, av.tz - av.z) > 6) { av.x = av.tx; av.z = av.tz; }
+    let da = (+pr.a || 0) - av.face; da = Math.atan2(Math.sin(da), Math.cos(da)); av.face += da * Math.min(1, rdt * 16);
+    av.m.root.position.set(av.x, +pr.y || 0, av.z); av.m.root.visible = !(av.inv && av.alive && Math.floor(performance.now() / 50) % 2);   // blink while spawn-protected av.m.root.rotation.y = av.face; av.hitT = Math.max(0, (av.hitT || 0) - rdt);
+    if (pr.dead && av.alive) { av.alive = false; spark(av.x, 1.2, av.z, 0x8a0a14, 12, 5); splat(av.x, av.z, 0.9); } else if (!pr.dead && !av.alive) vsRevive(av);
+    // their shots: tracers and sound (cosmetic; they decide their own hits)
+    let fired = false;
+    for (const sh of Array.isArray(pr.sh) ? pr.sh : []) if (sh[0] > (VS.seenShot[p.peer] || 0)) { VS.seenShot[p.peer] = sh[0]; fired = true; const W = WEAPONS[WORDER[sh[4]]] || WEAPONS.pistols;
+      for (let i = 0; i < W.pellets; i++) spawnBullet(+sh[1], +sh[2], +sh[3] + (Math.random() - .5) * W.spread * 2, W.speed, 0, 'v', { life: W.life, col: W.col });
+      if (Math.hypot(av.x - P.x, av.z - P.z) < 24) sfx(W.sfx); }
+    if (fired) av.shotT = 0.7; av.los = (av.shotT = Math.max(0, (av.shotT || 0) - rdt)) > 0;
+    // damage they've dealt me (same round only)
+    if (pr.r === VS.round && pr.dm && typeof pr.dm === 'object') { const tot = +pr.dm[VS.me] || 0, prev = VS.seenDm[p.peer] ?? tot; if (tot > prev) vsHurt(tot - prev, p.peer); VS.seenDm[p.peer] = tot; }
+    // a new round from the host
+    if (!VS.host && pr.cfg && +pr.cfg.round > VS.round) { VS.round = +pr.cfg.round; VS.cfg.round = VS.round; vsResetRound(); if (state === 'vsover' || state === 'vsdead') state = 'play'; vsSpawn(true); last = performance.now(); toast('REMATCH'); }
+  }
+  for (const k of Object.keys(VS.av)) if (!live.has(k)) { const av = VS.av[k]; av.m.root.removeFromParent(); enemies.splice(enemies.indexOf(av), 1); delete VS.av[k]; delete VS.seenDm[k]; }
+  // host left: the earliest-labelled player takes over (settings and rematches)
+  if (!VS.host && !peers.some(p => !p.sameTab && p.presence && p.presence.cfg)) { const ids = [VS.me, ...live].filter(Boolean).sort(); if (ids[0] === VS.me) { VS.host = true; toast('YOU ARE NOW THE HOST'); } }
+  vsScore(peers); vsSend(false);
+  if (VS.host && VS.room && (VS.lobbyT -= rdt) <= 0) { VS.lobbyT = 2; VS.room.presence({ vs: VS.over ? null : { c: VS.code, m: VS.cfg.m, kt: VS.cfg.kt, n: live.size + 1, host: vsName() } }).catch(() => {}); }
+}
+function vsScore(peers) {
+  // kills of X = how many times each player says X killed them
+  const rows = [{ id: VS.me, n: vsName(), kl: VS.kl, d: VS.deaths, me: true }];
+  for (const p of peers) { if (p.sameTab || !VS.av[p.peer]) continue; const pr = p.presence || {}; rows.push({ id: p.peer, n: String(pr.n || 'Player').slice(0, 14), kl: pr.r === VS.round && pr.kl && typeof pr.kl === 'object' ? pr.kl : {}, d: pr.r === VS.round ? +pr.d || 0 : 0 }); }
+  for (const r of rows) r.k = rows.reduce((a, v) => a + (+v.kl[r.id] || 0), 0);
+  for (const v of rows) for (const [k, c] of Object.entries(v.kl)) { const key = v.id + '>' + k, was = VS.seenKl[key] ?? c; if (c > was) { const kr = rows.find(r => r.id === k); toast((kr ? kr.n : 'Someone').toUpperCase() + ' ✕ ' + v.n.toUpperCase()); } VS.seenKl[key] = c; }
+  const now = performance.now(); if (now - VS.boardT > 250) { VS.boardT = now; const b = $('vsBoard'); b.innerHTML = '';
+    const hd = document.createElement('li'); hd.className = 'head'; hd.innerHTML = '<span>First to ' + VS.cfg.kt + '</span><span>K / D</span>'; b.appendChild(hd);
+    for (const r of rows.slice().sort((a, c) => c.k - a.k)) { const li = document.createElement('li'); if (r.me) li.className = 'me'; const a = document.createElement('span'), c = document.createElement('span'); a.textContent = r.n; c.textContent = r.k + ' / ' + r.d; li.append(a, c); b.appendChild(li); } }
+  const win = rows.find(r => r.k >= VS.cfg.kt);
+  if (win && !VS.over) { VS.over = true; state = 'vsover'; const top = rows.slice().sort((a, c) => c.k - a.k).map((r, i) => `${i + 1}. ${r.n}  ${r.k}`).join('\n');
+    vsMsg(win.me ? 'YOU WIN' : win.n.toUpperCase() + ' WINS', top, VS.host ? [['Rematch', vsRematch], ['Leave', vsLeave, true]] : [['Leave', vsLeave, true]]); if (!VS.host) $('vsMsgSmall').textContent += '\n\nWaiting for the host to start a rematch…'; }
+}
+function vsRematch() { VS.round++; VS.cfg.round = VS.round; vsResetRound(); vsSpawn(true); state = 'play'; last = performance.now(); toast('REMATCH'); vsSend(true); }
+function vsLeave() {
+  if (VS.match) { VS.match.leave().catch(() => {}); VS.match = null; } if (VS.room && VS.host) VS.room.presence({ vs: null }).catch(() => {});
+  for (const k of Object.keys(VS.av)) { VS.av[k].m.root.removeFromParent(); } VS.av = {}; enemies = enemies.filter(e => !e.remote);
+  if (VS.self) { VS.self.m.root.removeFromParent(); VS.self = null; }
+  VS.on = false; VS.host = false; VS.cfg = null; VS.solo = false; $('vsMsg').hidden = true; $('vsBoard').hidden = true; ashModel.root.visible = true;
+  for (const id of ['bBT', 'bDead', 'bSwap', 'switchBtn', 'foes', 'focusBar']) if ($(id)) $(id).style.display = ''; $('restartBtn').style.display = '';
+  vsOpen();
+}
+$('vsBtn').addEventListener('click', vsOpen);
+$('vsHost').addEventListener('click', vsHost);
+$('vsSolo').addEventListener('click', vsSolo);
+$('vsBack').addEventListener('click', () => { vsSaveNick(); show('title'); });
+$('vsNick').addEventListener('change', vsSaveNick);
 function start(n, full = true) {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   if (n !== MN || full) buildLevel(n);
@@ -2774,11 +3028,11 @@ $('howDone').addEventListener('click', () => show('title'));
 $('nextBtn').addEventListener('click', () => start(MN + 1, true));
 $('againBtn').addEventListener('click', () => start(MN, true));
 $('retryBtn').addEventListener('click', () => start(MN, false));
-$('restartBtn').addEventListener('click', () => start(MN, true));
+$('restartBtn').addEventListener('click', () => { if (VS.on) return; start(MN, true); });
 $('resumeBtn').addEventListener('click', () => pause(false));
 $('pauseBtn').addEventListener('click', () => pause(true));
 $('switchBtn').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); switchBrother(); });
-for (const id of ['menuBtn', 'deadMenuBtn', 'winMenuBtn']) $(id).addEventListener('click', () => { state = 'title'; renderMissionList(); show('title'); });
+for (const id of ['menuBtn', 'deadMenuBtn', 'winMenuBtn']) $(id).addEventListener('click', () => { if (VS.on) { vsLeave(); return; } state = 'title'; renderMissionList(); show('title'); });
 addEventListener('blur', () => pause(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 renderFireModes();
@@ -2802,7 +3056,13 @@ function fetchGLB(name, ok, fail) {
   }).catch(() => L.load('models/' + name + '.glb', ok, undefined, fail));
 }
 // ---------- ENEMY MODELS: one rigged Meshy/Mixamo model per enemy type, cloned per thug, each with its own animation mixer
-const ENEMY_MODELS = { pistol: { file: 'thug-pistol', scale: 1.14,
+const ENEMY_MODELS = {
+  // VS fighters (loaded only when a match uses them): the brothers on the enemy animation set, arms raised in code
+  vs_ash:   { file: 'ash', scale: 1.1, lazy: true, procAim: true, revBack: true, freezeIdle: true,
+    clips: { idle: ['Walking'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: [] } },
+  vs_danny: { file: 'danny', scale: 1.2, lazy: true, weapon: 'pistol', procAim: true, revBack: true, freezeIdle: true,
+    clips: { idle: ['Walking'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walking'], aimBack: ['Walking'], die: ['Shot_and_Blown_Back'] } },
+  pistol: { file: 'thug-pistol', scale: 1.14,
   clips: { idle: ['Idle_11', 'Idle_12'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walk_Forward_While_Shooting'], aimBack: ['Walk_Backward_While_Shooting'], die: ['dying_backwards', 'Electrocuted_Fall'] } },
   rifle:  { file: 'merc-rifle', scale: 1.14, walkClip: 0.6,   // its plain "Walking" swings the rifle one-handed, so it patrols with the rifle up instead
     clips: { idle: ['Idle', 'Alert'], walk: ['Walk_Forward_While_Shooting'], run: ['Running'], aimFwd: ['Walk_Forward_While_Shooting'], aimBack: ['Walk_Backward_with_Gun', 'Walk_Backward_with_Gun_inplace'], die: [] } },
@@ -2826,7 +3086,7 @@ const ENEMY_MODELS = { pistol: { file: 'thug-pistol', scale: 1.14,
   // the Hollow Twins (Rook and Wren share one model; a scarf in each twin's colour tells them apart)
   twin: { file: 'boss-twin', scale: 1.08, weapon: 'uzi', revBack: true, freezeIdle: true, scarf: true,
     clips: { idle: ['Walk_Forward_While_Shooting'], walk: ['Walking'], run: ['Running'], aimFwd: ['Walk_Forward_While_Shooting'], aimBack: ['Walk_Forward_While_Shooting'], die: ['Fall_Dead_from_Abdominal_Injury'] } } };
-const modelKeyFor = e => e.kind === 'kane' || e.kind === 'kane_scripted' ? 'kane' : e.kind === 'twin' ? 'twin' : e.kind === 'brutus' ? 'brutus' : e.kind === 'vane' ? 'vane' : e.kind ? null : e.type;
+const modelKeyFor = e => e.skin ? e.skin : e.kind === 'kane' || e.kind === 'kane_scripted' ? 'kane' : e.kind === 'twin' ? 'twin' : e.kind === 'brutus' ? 'brutus' : e.kind === 'vane' ? 'vane' : e.kind ? null : e.type;
 // hand-held weapons for empty-handed models (local to the right-hand bone: +Y runs along the fingers)
 function handWeapon(kind) {
   const g = new THREE.Group(), dk = new THREE.MeshLambertMaterial({ color: 0x141416 }), mt = new THREE.MeshPhongMaterial({ color: 0x2a2b30, shininess: 50, specular: 0x555555 });
@@ -2853,8 +3113,11 @@ function inPlace(clip) {
   return clip;
 }
 const enemyModels = {};
-function loadEnemyModels() {
-  for (const [type, cfg] of Object.entries(ENEMY_MODELS)) fetchGLB(cfg.file, g => {
+const enemyLoading = {};
+function loadEnemyModels() { for (const [type, cfg] of Object.entries(ENEMY_MODELS)) if (!cfg.lazy) loadEnemyModel(type); }
+function loadEnemyModel(type) {
+  const cfg = ENEMY_MODELS[type]; if (!cfg || enemyLoading[type] || enemyModels[type]) return; enemyLoading[type] = true;
+  fetchGLB(cfg.file, g => {
     if (cfg.tint) g.scene.traverse(o => { if (o.isMesh && o.material) o.material = o.material.clone(); });
     try {
       const pick = names => names.map(n => g.animations.find(c => c.name === n)).find(Boolean);
@@ -2868,7 +3131,7 @@ function loadEnemyModels() {
       let best = 0, bd = 1e9; for (let i = 0; i < 24; i++) { const t = clips.aimFwd.duration * i / 24; mx.setTime(t); tmp.updateMatrixWorld(true); const d2 = lf && lf[0] && lf[1] ? lf[0].getWorldPosition(new THREE.Vector3()).distanceTo(lf[1].getWorldPosition(new THREE.Vector3())) : 0; if (d2 < bd) { bd = d2; best = t; } }
       if (cfg.clips.hold) clips.hold = pick(cfg.clips.hold);
       enemyModels[type] = { scene: g.scene, clips, aimHold: best, scale: cfg.scale, walkClip: cfg.walkClip, cfg };
-      for (const e of enemies) attachEnemyGLB(e);
+      for (const e of enemies) attachEnemyGLB(e); if (VS.self) attachEnemyGLB(VS.self);
       console.info('Enemy model ready:', type, g.animations.map(c => c.name).join(', '));
     } catch (err) { console.warn('Enemy model setup failed for', type, err); }
   }, err => console.warn('Enemy model not loaded for', type, err));
@@ -2908,13 +3171,17 @@ function attachEnemyGLB(e) {
 }
 function updateEnemyGLBs(dt) {
   if (!dt) return;
-  for (const e of enemies) {
-    const G2 = e.glb; if (!G2 || e.hidden) continue;
+  for (const e of enemies) updateOneGLB(e, dt);
+  if (VS.self) updateOneGLB(VS.self, dt);
+}
+function updateOneGLB(e, dt) {
+  {
+    const G2 = e.glb; if (!G2 || e.hidden) return;
     if (!e.alive) { // play the death fall once, then stop animating
       if (!G2.dead) { G2.dead = true; if (G2.gun) G2.gun.visible = false; for (const k in G2.w) G2.act[k] && G2.act[k].fadeOut(0.15); if (G2.act.die) { G2.act.die.reset().setEffectiveWeight(1).fadeIn(0.1).play(); } G2.deadT = 0; }
       G2.deadT += dt; if (G2.deadT < 3) G2.mixer.update(dt);
       if (!G2.act.die) { const k = Math.min(1, G2.deadT / 0.5), ease = k * k; G2.root.rotation.x = -ease * Math.PI / 2; G2.root.position.y = 0.12 * ease - (G2.deadT < 0.15 ? G2.deadT : 0.15) * 0.6; } // no death clip: topple backwards
-      continue; }
+      return; }
     const dx = e.x - G2.lx, dz = e.z - G2.lz; G2.lx = e.x; G2.lz = e.z;
     G2.spd += (Math.min(8, Math.hypot(dx, dz) / dt) - G2.spd) * Math.min(1, dt * 8);
     const fighting = e.active && (e.los || e.windup > 0 || e.burst > 0 || e.tele > 0);
@@ -3054,7 +3321,7 @@ function boot() {
   loadAshModel(); loadEnemyModels(); loadStoryModels();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
-window.__game = { VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
