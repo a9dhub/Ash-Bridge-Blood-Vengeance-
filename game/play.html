@@ -37,7 +37,7 @@ html, body { height: 100%; margin: 0; background: var(--ink); color: var(--paper
 /* HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 2; } /* above the touch layer so its buttons stay tappable */
 .tl { position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(10px + env(safe-area-inset-top, 0px));
-  display: grid; gap: 5px; width: min(316px, 46vw); grid-template-columns: 58px 1fr; column-gap: 10px; }
+  display: grid; gap: 5px; width: min(316px, 46vw); grid-template-columns: 58px minmax(0, 1fr); column-gap: 10px; }
 .tl > * { grid-column: 2; }
 .tl .portrait { grid-column: 1; grid-row: 1 / span 4; width: 58px; height: 58px; border-radius: 50%; padding: 4px; box-sizing: border-box; align-self: start;
   background: conic-gradient(var(--amber) calc(var(--f, .6) * 1turn), rgba(255,255,255,.12) 0); }
@@ -58,6 +58,7 @@ html, body { height: 100%; margin: 0; background: var(--ink); color: var(--paper
 #weapons button { pointer-events: auto; flex: 1; min-width: 0; height: 32px; border-radius: 3px; border: 1px solid rgba(255,255,255,.14); background: var(--glass);
   color: var(--dim); font: 700 11px/1 var(--ui); letter-spacing: .02em; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: clip; cursor: pointer; touch-action: none; font-variant-numeric: tabular-nums; }
 #weapons button b { display: block; font-size: 10px; font-weight: 600; opacity: .8; margin-top: 2px; }
+#weapons .ws { display: none; }   /* short labels: only on upright phones (see the portrait rule) */
 #weapons button.owned { color: var(--paper); }
 #weapons button.cur { border-color: var(--wc, var(--paper)); color: var(--wc, var(--paper)); box-shadow: inset 0 -3px 0 var(--wc, var(--paper)); }
 #weapons button.locked { opacity: .35; }
@@ -247,7 +248,15 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 #btns { transform: scale(var(--cs, 1)); transform-origin: bottom right; }
 .stick { transform: scale(var(--cs, 1)); }
 .rank { font: 400 72px/1 var(--display); color: var(--amber); text-shadow: 0 0 24px var(--amber); }
-@media (prefers-reduced-motion: reduce) { .bar.focus.full { animation: none; } }
+/* smoother screens: fade in, cards rise slightly */
+.screen:not([hidden]) { animation: scrIn .22s ease-out; }
+.screen:not([hidden]) > .card { animation: cardIn .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes scrIn { from { opacity: 0; } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(10px); } }
+@media (max-width: 700px) { #title .card { padding-top: 40px; } }
+@media (orientation: portrait) { .touchui .tl { width: min(250px, calc(100vw - 170px)); } .touchui #weapons .wl { display: none; } .touchui #weapons .ws { display: inline; }
+  .touchui #weapons button { font-size: 9.5px; letter-spacing: 0; overflow: hidden; text-overflow: clip; padding: 0 2px; } }
+@media (prefers-reduced-motion: reduce) { .bar.focus.full { animation: none; } .screen:not([hidden]), .screen:not([hidden]) > .card { animation: none; } }
 </style>
 
 <div id="game"></div>
@@ -868,10 +877,10 @@ function createNav() {
 
 // ================================================================== weapons
 const WEAPONS = {
-  pistols: { slot:1, name:'4× PISTOLS', short:'PISTOLS', rate:.085, dmg:13, spread:.07, speed:44, mag:32, reload:1.0, pellets:1, life:1.6, max:Infinity, col:0xffe08a, sfx:'p', css:'--w-pistols' },
-  uzis:    { slot:2, name:'TWIN UZIS', short:'UZIS', rate:.05, dmg:8, spread:.17, speed:40, mag:64, reload:1.3, pellets:1, life:0.9, max:256, col:0x9fd0ff, sfx:'u', css:'--w-uzis' },
-  shotgun: { slot:3, name:'SHOTGUN', short:'SHOTGUN', rate:.72, dmg:11, spread:.44, speed:34, mag:6, reload:1.5, pellets:8, life:0.32, max:36, col:0xffb070, sfx:'s', knock:0.45, css:'--w-shotgun' },
-  rifle:   { slot:4, name:'ASSAULT RIFLE', short:'RIFLE', rate:.11, dmg:24, spread:.025, speed:56, mag:30, reload:1.5, pellets:1, life:1.8, max:150, col:0xb0ffc0, sfx:'r', pierce:1, css:'--w-rifle' },
+  pistols: { tiny:'PIST', slot:1, name:'4× PISTOLS', short:'PISTOLS', rate:.085, dmg:13, spread:.07, speed:44, mag:32, reload:1.0, pellets:1, life:1.6, max:Infinity, col:0xffe08a, sfx:'p', css:'--w-pistols' },
+  uzis:    { tiny:'UZI', slot:2, name:'TWIN UZIS', short:'UZIS', rate:.05, dmg:8, spread:.17, speed:40, mag:64, reload:1.3, pellets:1, life:0.9, max:256, col:0x9fd0ff, sfx:'u', css:'--w-uzis' },
+  shotgun: { tiny:'SHOT', slot:3, name:'SHOTGUN', short:'SHOTGUN', rate:.72, dmg:11, spread:.44, speed:34, mag:6, reload:1.5, pellets:8, life:0.32, max:36, col:0xffb070, sfx:'s', knock:0.45, css:'--w-shotgun' },
+  rifle:   { tiny:'RIFLE', slot:4, name:'ASSAULT RIFLE', short:'RIFLE', rate:.11, dmg:24, spread:.025, speed:56, mag:30, reload:1.5, pellets:1, life:1.8, max:150, col:0xb0ffc0, sfx:'r', pierce:1, css:'--w-rifle' },
 };
 const WORDER = ['pistols','uzis','shotgun','rifle'];
 const ARMOR = { armored: { pistols:.45, uzis:.5, shotgun:1, rifle:.9 }, boss: { pistols:.5, uzis:.5, shotgun:1, rifle:.85 } };
@@ -1379,7 +1388,7 @@ function updateWeaponHud() {
   for (const k of WORDER) {
     const b = $('w_' + k), inv = P.inv_[k];
     b.className = (inv ? 'owned' : 'locked') + (P.weapon === k ? ' cur' : '');
-    b.innerHTML = `${WEAPONS[k].short}<b>${!inv ? '—' : k === 'pistols' ? '∞' : inv.mag + inv.reserve}</b>`;
+    b.innerHTML = `<span class="wl">${WEAPONS[k].short}</span><span class="ws">${WEAPONS[k].tiny}</span><b>${!inv ? '—' : k === 'pistols' ? '∞' : inv.mag + inv.reserve}</b>`;
   }
 }
 function aimHeld() { return mouse.down || fireHeld || (stickR.id !== null && Math.hypot(stickR.vx, stickR.vy) > 0.3); }
