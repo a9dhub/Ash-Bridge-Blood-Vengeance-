@@ -170,6 +170,12 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 #vsBoard li .vshead { width: 18px; height: 18px; }
 .vsnick { display: flex; align-items: center; gap: 10px; justify-content: center; font: 600 14px var(--ui); color: var(--dim); }
 .vsnick input { font: 500 16px var(--ui); color: var(--paper); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); border-radius: 4px; padding: 8px 10px; width: 12em; }
+.vscode { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; font: 600 14px var(--ui); color: var(--dim); }
+.vscode input { font: 600 16px var(--ui); letter-spacing: .12em; color: var(--paper); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); border-radius: 4px; padding: 8px 10px; width: 7.5em; text-transform: lowercase; }
+.vshelp { text-align: left; font: 500 14px/1.5 var(--ui); color: var(--paper); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 4px; padding: 8px 12px; }
+.vshelp summary { cursor: pointer; color: var(--amber); font-weight: 600; min-height: 28px; }
+.vshelp ol { margin: 6px 0 2px; padding-left: 20px; } .vshelp li { margin: 4px 0; }
+#vsBoard li.code { font: 600 12px var(--ui); color: var(--amber); letter-spacing: .06em; }
 #vsMatches:empty::before { content: "No open matches yet. Host one, or ask a friend to."; color: var(--dim); font: 500 14px var(--ui); }
 #vsBoard { position: fixed; top: calc(58px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 10px; list-style: none; z-index: 3; pointer-events: none;
   background: rgba(8,6,10,.62); border: 1px solid rgba(255,255,255,.14); border-radius: 4px; font: 600 13px var(--ui); color: var(--paper); min-width: 170px; }
@@ -303,6 +309,14 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <div class="vsfighters" role="radiogroup" aria-label="Fighter" id="vsSkin"></div>
     <h3 class="vsh">Open matches</h3>
     <div class="tlist" id="vsMatches"></div>
+    <div class="vscode"><label for="vsCode">Join with code</label><input id="vsCode" maxlength="5" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. k3v6q"><button class="btn ghost" id="vsCodeBtn">Join</button></div>
+    <details class="vshelp" id="vsHelp"><summary>Friend can't see you or join?</summary>
+      <ol>
+        <li>Online play only works for people the game's owner has <b>added by name</b> in the page's <b>Share</b> menu. Opening the public link isn't enough.</li>
+        <li>Your friend has to be <b>signed in to Claude</b> with that same account, and open the game from claude.ai.</li>
+        <li>Both of you open <b>VS Mode</b>. One taps <b>Host match</b> and reads out the <b>match code</b>; the other types it under <b>Join with code</b>.</li>
+        <li>The pill in the top-right corner shows how many people are online. If it says <b>Offline</b>, that device isn't connected; check steps 1 and 2.</li>
+      </ol></details>
     <h3 class="vsh">Host a match</h3>
     <div class="optrow">Level<div class="seg wrap" role="radiogroup" aria-label="Level" id="vsLevel"></div></div>
     <div class="optrow">First to<div class="seg" role="radiogroup" aria-label="Kills to win" id="vsKills"></div></div>
@@ -1306,7 +1320,16 @@ touchLayer.addEventListener('pointermove', e => {
   s.vx = dx / SR; s.vy = dy / SR; s.el.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; s.el.classList.remove('parked');
 });
 function stickUp(e) { const s = stickFor(e); if (!s) return; s.id = null; s.vx = s.vy = 0; s.el.classList.remove('active'); s.el.firstElementChild.style.transform = ''; parkSticks(); }
-touchLayer.addEventListener('pointerup', stickUp); touchLayer.addEventListener('pointercancel', stickUp);
+touchLayer.addEventListener('pointerup', stickUp); touchLayer.addEventListener('pointercancel', stickUp); touchLayer.addEventListener('lostpointercapture', stickUp);
+// Safety nets: a lifted finger is heard anywhere on the page, and when no finger is on the screen at all, both sticks let go.
+// (Before, a lift that landed while a dialogue, cutscene or pause screen covered the controls was missed, and the stick stayed pushed.)
+addEventListener('pointerup', stickUp, true); addEventListener('pointercancel', stickUp, true);
+for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { if (!e.touches || e.touches.length === 0) resetSticks(); }, { capture: true, passive: true });
+function resetSticks() {
+  for (const s of [stickL, stickR]) { if (s.id !== null) { try { touchLayer.releasePointerCapture(s.id); } catch (err) {} } s.id = null; s.vx = s.vy = 0; s.el.classList.remove('active'); s.el.firstElementChild.style.transform = ''; }
+  fireHeld = false; const fb = $('bFire'); if (fb) fb.classList.remove('held');
+  parkSticks();
+}
 function parkSticks() { // resting spots: bottom-left and bottom-right corners, as far apart as the screen allows
   const cs = getComputedStyle(document.documentElement), insL = parseFloat(cs.paddingLeft) || 0, insR = parseFloat(cs.paddingRight) || 0;
   if (stickL.id === null) { stickL.el.style.left = (92 + insL) + 'px'; stickL.el.style.top = (innerHeight - 96) + 'px'; }
@@ -2673,7 +2696,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = i
 addEventListener('resize', resize);
 
 // ================================================================== screens
-function show(id) { for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic','theatre','vs']) $(s).hidden = s !== id; $('online').hidden = !['title', 'vs', 'theatre', 'settings', 'howto'].includes(id); $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
+function show(id) { if (typeof resetSticks === 'function') resetSticks(); for (const s of ['title','pause','dead','dialog','win','settings','howto','cine','comic','theatre','vs']) $(s).hidden = s !== id; $('online').hidden = !['title', 'vs', 'theatre', 'settings', 'howto'].includes(id); $('hud').hidden = !(id === null || id === 'pause'); $('touch').hidden = !(isTouch && id === null); }
 // ---------- CUTSCENE THEATRE: watch any scene without playing. In-engine scenes build their mission and stage it.
 let theatreQueue = null;
 function renderTheatre() {
@@ -2748,16 +2771,22 @@ async function vsOpen() {
   vsSeg('vsKills', VS_KILLS.map(k => [k, k + ' kills']), VS.kills, k => { VS.kills = k; });
   $('vsStatus').textContent = 'Connecting…'; $('vsHost').disabled = true;
   const room = await vsGetRoom(); VS.room = room;
-  if (!room) { $('vsStatus').textContent = 'Online play isn\'t available here. Open the game on claude.ai while signed in, and share it with your friends (Share menu) so they can join. You can still practise alone.'; vsRenderMatches(); return; }
+  if (!room || VS.roomErr) { $('vsStatus').textContent = vsWhyOffline(); $('vsHelp').open = true; vsRenderMatches(); return; }
   $('vsHost').disabled = false;
   if (!VS.lobby) { VS.lobby = true; room.onPeers(() => { if (!$('vs').hidden) vsRenderMatches(); }, () => {}); room.presence({ vs: null }).catch(() => {}); }
   vsRenderMatches();
 }
+function vsWhyOffline() {
+  const e = VS.roomErr;
+  if (e === 'not_granted' || e === 'revoked') return 'This account isn\'t allowed into online play for this game. Ask the owner to add you by name in the Share menu, then reload. You can still practise alone.';
+  if (!window.claude || typeof window.claude.use !== 'function') return 'Online play only works when the game is opened on claude.ai. You can still practise alone.';
+  return 'You\'re not connected to online play. Make sure you\'re signed in to Claude and were added by name in the game\'s Share menu (the public link alone can\'t connect), then reload. You can still practise alone.';
+}
 function vsRenderMatches() {
   const list = $('vsMatches'); list.innerHTML = '';
-  if (!VS.room) { $('vsStatus').textContent = $('vsStatus').textContent; return; }
+  if (!VS.room || VS.roomErr) return;
   const peers = VS.room.peers(), people = peers.filter(p => p.kind === 'viewer').length; onlineRender();
-  $('vsStatus').textContent = people > 1 ? `${people} people have the game open right now. Host a match, or join one below.` : 'You\'re the only one here right now. Host a match and tell your friends to open VS Mode.';
+  if (VS.note) { $('vsStatus').textContent = VS.note; VS.note = ''; } else $('vsStatus').textContent = people > 1 ? `${people} people have the game open right now. Host a match, or join one below.` : 'You\'re the only one here right now. Host a match and tell your friends to open VS Mode.';
   for (const p of peers) { const v = p.presence && p.presence.vs; if (!v || !v.c || p.sameTab) continue;
     const m = MISSIONS[v.m] ? MISSIONS[v.m].game.title : 'Level ' + v.m, b = document.createElement('button'); b.type = 'button';
     const sm = document.createElement('small'); sm.textContent = `${String(v.host || 'Someone').slice(0, 14)}'s match · ${v.n || 1}/8 · first to ${v.kt}`; b.appendChild(vsHeadImg(v.s)); b.appendChild(sm);
@@ -2773,11 +2802,11 @@ function vsSolo() { vsSaveNick(); VS.host = true; VS.solo = true; VS.code = ''; 
 async function vsEnter(code, cfg) {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   VS.code = code; VS.solo = false; VS.cfg = null; $('vsStatus').textContent = 'Joining…';
-  try { VS.match = await VS.room.join('vs-' + code); } catch (e) { $('vsStatus').textContent = 'Couldn\'t join that match (' + (e && e.code || 'error') + '). Try again.'; return; }
+  try { VS.match = await VS.room.join('vs-' + code); } catch (e) { VS.roomErr = e && (e.code === 'not_permitted' || e.code === 'not_granted') ? 'not_granted' : VS.roomErr; $('vsStatus').textContent = VS.roomErr ? vsWhyOffline() : 'Couldn\'t join that match. Check the code and try again.'; return; }
   VS.on = true;
   if (cfg) vsBegin(cfg);
   else { // a joiner waits for the host's settings
-    VS.waitT = 8; $('vsStatus').textContent = 'Joining… waiting for the host.'; }
+    VS.waitUntil = performance.now() + 8000; $('vsStatus').textContent = 'Joining… waiting for the host.'; }
 }
 function vsBegin(cfg) {
   VS.cfg = { m: cfg.m, kt: cfg.kt, round: cfg.round }; VS.round = cfg.round; VS.over = false;
@@ -2868,7 +2897,7 @@ function vsUpdate(rdt) {
   if (VS.match && !VS.cfg) {   // joining: take the host's settings
     const h = VS.match.peers().find(p => p.presence && p.presence.cfg && !p.sameTab);
     if (h) { const c = h.presence.cfg; if (MISSIONS[c.m]) vsBegin({ m: +c.m, kt: Math.max(1, Math.min(50, +c.kt || 10)), round: +c.round || 1 }); }
-    else if ((VS.waitT -= rdt) <= 0) { vsLeave(); $('vsStatus').textContent = 'That match has ended. Host a new one?'; }
+    else if (performance.now() > VS.waitUntil) { VS.note = 'No one is hosting a match with that code right now. Check the code, or host one yourself.'; vsLeave(); }
     return;
   }
   if (!VS.cfg) return;
@@ -2915,6 +2944,7 @@ function vsScore(peers) {
   for (const v of rows) for (const [k, c] of Object.entries(v.kl)) { const key = v.id + '>' + k, was = VS.seenKl[key] ?? c; if (c > was) { const kr = rows.find(r => r.id === k); toast((kr ? kr.n : 'Someone').toUpperCase() + ' ✕ ' + v.n.toUpperCase()); } VS.seenKl[key] = c; }
   const now = performance.now(); if (now - VS.boardT > 250) { VS.boardT = now; const b = $('vsBoard'); b.innerHTML = '';
     const hd = document.createElement('li'); hd.className = 'head'; hd.innerHTML = '<span>First to ' + VS.cfg.kt + '</span><span>K / D</span>'; b.appendChild(hd);
+    if (VS.code) { const cl = document.createElement('li'); cl.className = 'code'; cl.textContent = (rows.length < 2 ? 'Waiting for players · ' : '') + 'Code: ' + VS.code; b.appendChild(cl); }
     for (const r of rows.slice().sort((a, c) => c.k - a.k)) { const li = document.createElement('li'); if (r.me) li.className = 'me'; const a = document.createElement('span'), nm = document.createElement('span'), c = document.createElement('span'); a.className = 'who'; nm.textContent = r.n; a.append(vsHeadImg(r.s), nm); c.textContent = r.k + ' / ' + r.d; li.append(a, c); b.appendChild(li); } }
   const win = rows.find(r => r.k >= VS.cfg.kt);
   if (win && !VS.over) { VS.over = true; state = 'vsover'; const top = rows.slice().sort((a, c) => c.k - a.k).map((r, i) => `${i + 1}. ${r.n}  ${r.k}`).join('\n');
@@ -2931,12 +2961,15 @@ function vsLeave() {
 }
 // ---------- ONLINE STATUS: how many people have the game open now, and how many are in a VS match
 function onlineRender() {
-  const el = $('online'), t = $('onlineText'); if (!VS.room) { el.classList.add('off'); t.textContent = 'Offline'; return; }
+  const el = $('online'), t = $('onlineText'); if (!VS.room || VS.roomErr) { el.classList.add('off'); t.textContent = 'Offline'; return; }
   const ps = VS.room.peers().filter(p => p.kind === 'viewer'), n = ps.length, inMatch = ps.filter(p => p.presence && (p.presence.playing || p.presence.vs)).length;
   el.classList.remove('off'); t.textContent = `${n} online` + (inMatch ? ` · ${inMatch} in VS` : '');
 }
-vsGetRoom().then(room => { VS.room = room; if (room) { room.onPeers(onlineRender, () => { VS.room = null; onlineRender(); }); room.onConnection(c => { if (!c) $('onlineText').textContent = 'Reconnecting…'; else onlineRender(); }, () => {}); } onlineRender(); });
+vsGetRoom().then(room => { VS.room = room; if (room) { room.onPeers(onlineRender, err => { VS.roomErr = (err && err.code) || 'error'; onlineRender(); if (!$('vs').hidden) vsOpen(); }); room.onConnection(c => { if (!c) $('onlineText').textContent = 'Reconnecting…'; else onlineRender(); }, () => {}); } onlineRender(); });
 $('vsBtn').addEventListener('click', vsOpen);
+$('vsCodeBtn').addEventListener('click', () => { const c = $('vsCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); if (!c) { $('vsCode').focus(); return; }
+  if (!VS.room || VS.roomErr) { $('vsStatus').textContent = vsWhyOffline(); $('vsHelp').open = true; return; } vsJoin(c); });
+$('vsCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('vsCodeBtn').click(); });
 $('vsHost').addEventListener('click', vsHost);
 $('vsSolo').addEventListener('click', vsSolo);
 $('vsBack').addEventListener('click', () => { vsSaveNick(); show('title'); });
@@ -3072,8 +3105,8 @@ $('resumeBtn').addEventListener('click', () => pause(false));
 $('pauseBtn').addEventListener('click', () => pause(true));
 $('switchBtn').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); switchBrother(); });
 for (const id of ['menuBtn', 'deadMenuBtn', 'winMenuBtn']) $(id).addEventListener('click', () => { if (VS.on) { vsLeave(); return; } state = 'title'; renderMissionList(); show('title'); });
-addEventListener('blur', () => pause(true));
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+addEventListener('blur', () => { resetSticks(); pause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resetSticks(); pause(true); } });
 renderFireModes();
 applySettings();
 $('controlsHelp').innerHTML = isTouch
@@ -3360,7 +3393,7 @@ function boot() {
   loadAshModel(); loadEnemyModels(); loadStoryModels();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
-window.__game = { VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { get stickL() { return stickL; },  VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
