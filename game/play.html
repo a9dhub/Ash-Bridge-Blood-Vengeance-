@@ -357,7 +357,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <label class="slider" for="volMaster">Master volume <input type="range" id="volMaster" min="0" max="100"></label>
     <label class="slider" for="volMusic">Music <input type="range" id="volMusic" min="0" max="100"></label>
     <label class="slider" for="volSfx">Sound effects <input type="range" id="volSfx" min="0" max="100"></label>
-    <label class="slider" for="volVoice" id="volVoiceRow">Voices <input type="range" id="volVoice" min="0" max="100"></label>
+    <label class="slider" for="volVoice" id="volVoiceRow">Guard voices <input type="range" id="volVoice" min="0" max="100"></label>
     <label class="slider" for="volAmb">Rain sound <input type="range" id="volAmb" min="0" max="100"></label>
     <label class="slider" for="ctlSize">Touch control size <input type="range" id="ctlSize" min="80" max="135"></label>
     <label class="opt" id="unlockRow"><input type="checkbox" id="optUnlock"> Unlock all missions</label>
@@ -1025,6 +1025,7 @@ function splat(x, z, size) {
 }
 const casings = [], casingGeo = new THREE.BoxGeometry(0.025, 0.025, 0.07), casingMat = new THREE.MeshLambertMaterial({ color: 0xc9962e, emissive: 0x3a2a08 });
 function ejectCasing(x, y, z, a) {
+  if (Math.random() < 0.45) sfxCasing(x, z);
   let c = casings.find(c => !c.alive); if (!c) { if (casings.length > 50) return; c = { m: new THREE.Mesh(casingGeo, casingMat) }; scene.add(c.m); casings.push(c); }
   const side = a + Math.PI / 2 + (Math.random() - .5) * 0.6; c.alive = true; c.life = 2.5; c.m.visible = true; c.m.position.set(x, y, z);
   c.v = new THREE.Vector3(Math.sin(side) * (1.6 + Math.random()), 2 + Math.random(), Math.cos(side) * (1.6 + Math.random())); c.spin = 10 + Math.random() * 10;
@@ -1109,6 +1110,14 @@ function initAudioBuses() {
   audio.sfx = actx.createGain(); audio.sfx.connect(audio.master);
   audio.music = actx.createGain(); audio.music.connect(audio.master);
   audio.amb = actx.createGain(); audio.amb.gain.value = 0; audio.amb.connect(audio.master);
+  audio.voice = actx.createGain(); audio.voice.connect(audio.master);
+  // a room: generated impulse response, fed by a send from every sound effect (more in rooms, a long slap outdoors)
+  { const len = actx.sampleRate * 1.6, ir = actx.createBuffer(2, len, actx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    audio.verb = actx.createConvolver(); audio.verb.buffer = ir; audio.verbSend = actx.createGain(); audio.verbSend.gain.value = 0.22;
+    const vf = actx.createBiquadFilter(); vf.type = 'lowpass'; vf.frequency.value = 3200;
+    audio.verbSend.connect(vf); vf.connect(audio.verb); audio.verb.connect(audio.sfx); }
+  loadBarks();
   // rain bed: looping noise through a band-pass
   const len = actx.sampleRate * 2, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   const src = actx.createBufferSource(); src.buffer = buf; src.loop = true; const bp = actx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 700; bp.Q.value = 0.6;
@@ -1118,17 +1127,61 @@ function initAudioBuses() {
 // layered gunshots: a filtered crack + a pitched thump; per weapon character
 const SFX = { p: [2600, .2, .06, 150, .18], u: [3400, .12, .045, 180, .1], s: [900, .32, .22, 70, .4], r: [2000, .26, .1, 110, .26], e: [1300, .14, .08, 120, .12],
               m: [500, .3, .08, 90, .3], g: [5600, .24, .28, 0, 0], x: [300, .9, .7, 45, .8], k: [500, .3, .22, 80, .25], h: [700, .2, .1, 0, 0], f: [900, .05, .03, 0, 0], t: [160, .35, 2.2, 38, .3] };
-function sfx(kind) {
+// where a sound sits: quieter with distance, panned left/right by where it is on screen
+function placeAt(x, z, range = 30) { if (x === undefined) return { g: 1, pan: 0 }; const d = Math.hypot(x - P.x, z - P.z); return { g: Math.pow(Math.max(0, 1 - d / range), 1.3), pan: Math.max(-1, Math.min(1, (x - P.x) / 12)) }; }
+function outNode(dest, pan, verb) { // gain -> (pan) -> dest, plus a reverb send
+  const g = actx.createGain(); let n = g;
+  if (pan && actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = pan; g.connect(p); n = p; }
+  n.connect(dest); if (verb !== false && audio.verbSend) n.connect(audio.verbSend); return g;
+}
+function noiseHit(t, type, freq, q, vol, dur, dest, rate = 1) {
+  const src = actx.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = rate; const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = actx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); src.connect(f); f.connect(g); g.connect(dest); src.start(t); src.stop(t + dur + 0.03);
+}
+function thump(t, freq, vol, dur, dest) { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.5, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02); }
+// FOOTSTEPS: one recipe per floor; rain makes the outdoor ones splash
+const STEP = { wood: ['bandpass', 650, 1.1, .07, 95, .32], carpet: ['lowpass', 380, .7, .06, 70, .14], tile: ['bandpass', 2600, 2.2, .035, 150, .1], marble: ['bandpass', 3200, 3, .055, 160, .08],
+  grass: ['bandpass', 1700, .6, .11, 60, .06], wet: ['bandpass', 1500, .5, .12, 80, .12], concrete: ['bandpass', 1100, 1, .05, 105, .2], metal: ['bandpass', 2300, 5, .09, 180, .22], asphalt: ['bandpass', 1200, .8, .06, 95, .18] };
+let surfCache = null, stepBudget = 0;
+function surfaceAt(x, z) {
+  if (!surfCache || surfCache.mn !== MN) surfCache = { mn: MN, list: D.floors.filter(f => !/water/i.test(f[0])).map(([n, x1, z1, x2, z2]) => { const k = /fire escape|elevator|catwalk/i.test(n) ? 'metal' : /jetty|dock/i.test(n) ? 'wood' : surfaceKind(n); return [x1, z1, x2, z2, OUTDOOR.test(n) && (k === 'asphalt' || k === 'concrete') ? 'wet' : k]; }) };
+  for (let i = surfCache.list.length - 1; i >= 0; i--) { const r = surfCache.list[i]; if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return r[4]; } return 'concrete';
+}
+function footstep(x, z, vol, heavy) {
+  if (!actx || !soundOn || !audio.sfx || stepBudget > 5) return; stepBudget++;
+  const { g, pan } = placeAt(x, z, 18), v = vol * g; if (v < 0.01) return;
+  const S = STEP[surfaceAt(x, z)] || STEP.concrete, t = actx.currentTime, out = outNode(audio.sfx, pan, false), r = 0.9 + Math.random() * 0.2;
+  out.gain.value = v * (heavy ? 1.6 : 1);
+  noiseHit(t, S[0], S[1] * r, S[2], 0.5, S[3] * (heavy ? 1.4 : 1), out); thump(t, S[4] * r, S[5], 0.07, out);
+  if (S === STEP.wet) noiseHit(t + 0.015, 'highpass', 3500, .7, 0.18, 0.09, out);      // splash
+  if (S === STEP.tile || S === STEP.marble) noiseHit(t, 'highpass', 5000, 1, 0.12, 0.02, out);  // heel click
+  if (S === STEP.metal) { const o = actx.createOscillator(), og = actx.createGain(); o.type = 'triangle'; o.frequency.value = 420 * r; og.gain.setValueAtTime(0.06, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.2); }  // clang
+}
+// reloads, casings, impacts, ricochets
+function sfxReload(stage) { if (!actx || !soundOn || !audio.sfx) return; const t = actx.currentTime, out = outNode(audio.sfx, 0, false); out.gain.value = 0.55;
+  if (stage === 0) { noiseHit(t, 'bandpass', 2800, 3, .5, .025, out); noiseHit(t + 0.06, 'bandpass', 1400, 2, .35, .04, out); }      // mag out
+  else { noiseHit(t, 'bandpass', 1900, 3, .55, .03, out); thump(t, 220, .15, .04, out); noiseHit(t + 0.12, 'bandpass', 3300, 4, .6, .03, out); noiseHit(t + 0.16, 'bandpass', 2400, 3, .4, .03, out); } }   // mag in, slide
+function sfxCasing(x, z) { if (!actx || !soundOn || !audio.sfx || stepBudget > 5) return; stepBudget++; const t = actx.currentTime + 0.32 + Math.random() * 0.1, out = outNode(audio.sfx, placeAt(x, z).pan, false); out.gain.value = 0.05;
+  for (let i = 0; i < 2; i++) { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = 4200 + Math.random() * 2400; const tt = t + i * (0.07 + Math.random() * 0.05);
+    g.gain.setValueAtTime(0.5 / (i + 1), tt); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.06); o.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.08); } }
+function sfxImpact(x, z, hard) { if (!actx || !soundOn || !audio.sfx || stepBudget > 6) return; stepBudget++; const { g, pan } = placeAt(x, z, 26); if (g < 0.03) return; const t = actx.currentTime, out = outNode(audio.sfx, pan); out.gain.value = g * 0.35;
+  noiseHit(t, 'lowpass', hard ? 2200 : 900, .8, .6, .05, out); thump(t, hard ? 180 : 110, .25, .05, out);
+  if (hard && Math.random() < 0.09) { const o = actx.createOscillator(), og = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(2600 + Math.random() * 900, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.28);
+    og.gain.setValueAtTime(0.08, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.32); } }   // ricochet
+function sfx(kind, x, z) {
   if (!actx || !soundOn || sfxBudget > 16) return; sfxBudget++; initAudioBuses(); const t = actx.currentTime, P_ = SFX[kind] || SFX.e, slow = timeScale < 1 ? 0.55 : 1;
+  const place = placeAt(x, z, 40); if (place.g < 0.02) return; const bus = outNode(audio.sfx, place.pan); bus.gain.value = place.g;
   const src = actx.createBufferSource(); src.buffer = noiseBuf; const f = actx.createBiquadFilter(), g = actx.createGain();
   f.type = 'lowpass'; f.frequency.value = P_[0] * (0.9 + Math.random() * 0.2) * slow; g.gain.setValueAtTime(P_[1], t); g.gain.exponentialRampToValueAtTime(0.001, t + P_[2] / slow);
-  src.playbackRate.value = slow; src.connect(f); f.connect(g); g.connect(audio.sfx); src.start(t); src.stop(t + P_[2] / slow + 0.05);
+  src.playbackRate.value = slow; src.connect(f); f.connect(g); g.connect(bus); src.start(t); src.stop(t + P_[2] / slow + 0.05);
   if (P_[3]) { const o = actx.createOscillator(), og = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(P_[3] * slow, t); o.frequency.exponentialRampToValueAtTime(P_[3] * 0.35 * slow, t + 0.12 / slow);
-    og.gain.setValueAtTime(P_[4], t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.16 / slow); o.connect(og); og.connect(audio.sfx); o.start(t); o.stop(t + 0.2 / slow); }
+    og.gain.setValueAtTime(P_[4], t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.16 / slow); o.connect(og); og.connect(bus); o.start(t); o.stop(t + 0.2 / slow); }
 }
-// ---------- noir score: D-minor bass ostinato, dark pads, brushed hats; drums join when a fight starts
-const MUSIC = { bpm: 84, prog: [[38, [50, 53, 57]], [34, [46, 50, 53]], [31, [43, 46, 50]], [33, [45, 49, 52]]] };
-let musicNext = 0, musicStep = 0, combatMix = 0;
+// ---------- noir score: a late-night jazz trio (walking bass, electric piano, brushes and ride) in D minor.
+// When a fight starts, a kick and snare, a low string pulse and a darker filter fade in; they fade out when it's quiet again.
+const MUSIC = { bpm: 88, prog: [[38, [53, 57, 60, 64]], [34, [50, 53, 57, 58]], [31, [46, 50, 53, 57]], [33, [49, 52, 55, 58]]] };  // Dm9, Bbmaj7, Gm9, A7(b9)
+let musicNext = 0, musicStep = 0, combatMix = 0, lastBass = 38;
 function startMusic() { if (!actx) return; musicNext = actx.currentTime + 0.1; musicStep = 0; }
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function tone(type, freq, t, dur, vol, dest, cutoff) {
@@ -1137,27 +1190,86 @@ function tone(type, freq, t, dur, vol, dest, cutoff) {
   node.connect(g); g.connect(dest); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.start(t); o.stop(t + dur + 0.05);
 }
-function hat(t, vol, dur) { const s = actx.createBufferSource(); s.buffer = noiseBuf; const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; const g = actx.createGain();
+function pluckBass(m, t, dur, vol) {   // upright bass: a thumpy attack that blooms and fades
+  const f = mtof(m), o = actx.createOscillator(), o2 = actx.createOscillator(), lp = actx.createBiquadFilter(), g = actx.createGain();
+  o.type = 'triangle'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f / 2; lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(260, t + 0.25);
+  o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(audio.music); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (const x of [o, o2]) { x.start(t); x.stop(t + dur + 0.05); }
+}
+function epiano(m, t, dur, vol) {      // electric piano: a sine bell with a fading FM bark and a slow tremolo
+  const f = mtof(m), c = actx.createOscillator(), mo = actx.createOscillator(), mg = actx.createGain(), g = actx.createGain();
+  c.type = 'sine'; c.frequency.value = f; mo.type = 'sine'; mo.frequency.value = f; mg.gain.setValueAtTime(f * 1.6, t); mg.gain.exponentialRampToValueAtTime(f * 0.08, t + 0.4);
+  mo.connect(mg); mg.connect(c.frequency); c.connect(g); g.connect(audio.music); if (audio.verbSend) g.connect(audio.verbSend);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(vol * 0.4, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (const x of [c, mo]) { x.start(t); x.stop(t + dur + 0.05); }
+}
+function hat(t, vol, dur, freq = 7000) { const s = actx.createBufferSource(); s.buffer = noiseBuf; const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = freq; const g = actx.createGain();
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(audio.music); s.start(t); s.stop(t + dur + 0.02); }
+function brush(t, vol) { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = 0.5; const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.7; const g = actx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); s.connect(f); f.connect(g); g.connect(audio.music); s.start(t); s.stop(t + 0.26); }
 function updateMusic(rdt) {
+  stepBudget = 0;
   if (!actx || !audio.music || actx.state !== 'running') return;
-  const fighting = state === 'play' && enemies.some(e => e.alive && e.active && !e.hidden && Math.hypot(e.x - P.x, e.z - P.z) < 22);
-  combatMix += ((fighting ? 1 : 0) - combatMix) * Math.min(1, rdt * 0.8);
+  const fighting = (state === 'play' && enemies.some(e => e.alive && e.active && !e.hidden && !e.remote && Math.hypot(e.x - P.x, e.z - P.z) < 22)) || (VS.on && state === 'play' && Object.keys(VS.av).length > 0);
+  combatMix += ((fighting ? 1 : 0) - combatMix) * Math.min(1, rdt * 0.7);
+  if (audio.verbSend && (audio.verbT = (audio.verbT || 0) - rdt) <= 0) { audio.verbT = 0.5; audio.verbSend.gain.value = state === 'play' && outdoors() ? 0.12 : 0.24; }
   const eighth = 60 / MUSIC.bpm / 2;
   if (musicNext < actx.currentTime - 1) musicNext = actx.currentTime + 0.05;   // after a long pause, don't try to catch up
   while (musicNext < actx.currentTime + 0.25) {
-    const t = musicNext, bar = Math.floor(musicStep / 8) % 4, beat = musicStep % 8, [root, chord] = MUSIC.prog[bar], swing = beat % 2 ? eighth * 0.18 : 0;
-    if (beat === 0) for (const n of chord) tone('sawtooth', mtof(n), t, eighth * 8.2, 0.022, audio.music, 900);
-    if (beat === 0 || beat === 3 || beat === 6) tone('triangle', mtof(root), t, eighth * 1.6, 0.16, audio.music);
-    if (beat === 5) tone('triangle', mtof(root + 7), t, eighth * 0.9, 0.1, audio.music);
-    hat(t + swing, 0.012 + combatMix * 0.03, beat % 2 ? 0.04 : 0.07);
-    if (combatMix > 0.05) { if (beat === 0 || beat === 4) tone('sine', 55, t, 0.22, 0.25 * combatMix, audio.music);
-      if (beat === 2 || beat === 6) hat(t, 0.05 * combatMix, 0.12); }
+    const t = musicNext, bar = Math.floor(musicStep / 8) % 4, beat = musicStep % 8, [root, chord] = MUSIC.prog[bar], next = MUSIC.prog[(bar + 1) % 4][0], sw = beat % 2 ? eighth * 0.22 : 0, calm = 1 - combatMix;
+    // walking bass on every beat: root, chord tones, then a half-step into the next bar
+    if (beat % 2 === 0) { const q = beat / 2, pool = [root, root + 7, root + 3 + (chord[1] - chord[0] > 3 ? 1 : 0), root + 10, root + 12];
+      let n = q === 0 ? root : q === 3 ? next + (Math.random() < 0.5 ? 1 : -1) : pool[1 + Math.floor(Math.random() * 3)]; while (n > 50) n -= 12; while (n < 31) n += 12;
+      pluckBass(n, t, eighth * 2.1, 0.2); lastBass = n; }
+    // piano comps on the "and" of 2 and on 4, softer in a fight
+    if (beat === 3 || (beat === 6 && Math.random() < 0.6)) for (const n of chord) epiano(n, t + sw, eighth * (beat === 3 ? 1.6 : 2.4), 0.018 * (0.5 + calm * 0.5));
+    // a sparse melody when it's quiet
+    if (calm > 0.6 && beat % 2 === 0 && Math.random() < 0.16) epiano([62, 65, 67, 69, 72, 74][Math.floor(Math.random() * 6)], t, eighth * 3, 0.03 * calm);
+    // ride cymbal (ding, ding-da-ding) and brushes on 2 and 4
+    if (beat % 2 === 0 || beat === 3 || beat === 7) hat(t + sw, (beat % 2 ? 0.008 : 0.014) * (0.6 + calm * 0.4), beat % 2 ? 0.12 : 0.3, 6500);
+    if (beat === 2 || beat === 6) brush(t, 0.05 * calm + 0.02);
+    // fight layers: kick, snare, a low string pulse
+    if (combatMix > 0.05) { const c = combatMix;
+      if (beat === 0 || beat === 3 || beat === 4) tone('sine', beat === 3 ? 50 : 55, t + sw, 0.24, 0.32 * c, audio.music);
+      if (beat === 2 || beat === 6) { hat(t, 0.06 * c, 0.14, 1800); tone('triangle', 190, t, 0.08, 0.07 * c, audio.music); }
+      tone('sawtooth', mtof(root + 12), t, eighth * 0.9, 0.022 * c, audio.music, 500 + 900 * c);
+      if (beat % 2) hat(t + sw, 0.02 * c, 0.05); }
     musicNext += eighth; musicStep++;
   }
   audio.music.gain.value = SET.music / 100 * 0.5 * (state === 'paused' ? 0.35 : 1);
+  if (audio.voice) audio.voice.gain.value = (SET.voice ?? 85) / 100 * (state === 'paused' ? 0 : 1);
 }
-
+// ---------- GUARD VOICES: short recorded shouts (game/voices/barks), three different men, placed where the guard stands
+const BARK = { man: null, buf: {}, last: -9, lastCat: {}, loading: false };
+function loadBarks() {
+  if (BARK.loading || !actx) return; BARK.loading = true;
+  fetch('voices/barks/barks.json').then(r => r.json()).then(m => { BARK.man = m;
+    for (const [cat, n] of Object.entries(m.cats)) for (let i = 0; i < n; i++) for (const a of m.actors) { const id = cat + i + a;
+      fetch('voices/barks/' + id + '.mp3').then(r => r.arrayBuffer()).then(ab => actx.decodeAudioData(ab)).then(b => { BARK.buf[id] = b; }).catch(() => {}); } }).catch(() => {});
+}
+function bark(e, cat, force) {
+  if (!actx || !soundOn || !audio.voice || !BARK.man || !e || e.kind || e.remote || !e.alive && cat !== 'hurt' || (SET.voice ?? 85) <= 0 || state !== 'play' && cat !== 'win') return;
+  const now = stats ? stats.t : 0; if (!force && now - BARK.last < (cat === 'hurt' ? 0.6 : 1.8)) return; if (!force && now - (e.barkT ?? -9) < 5) return;
+  const n = BARK.man.cats[cat]; if (!n) return;
+  if (!e.actor) { let h = 0; for (const ch of String(e.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; e.actor = BARK.man.actors[h % BARK.man.actors.length]; }
+  let i = Math.floor(Math.random() * n); if (n > 1 && i === BARK.lastCat[cat]) i = (i + 1) % n; const b = BARK.buf[cat + i + e.actor]; if (!b) return;
+  const { g, pan } = placeAt(e.x, e.z, 34); if (g < 0.05) return;
+  BARK.last = now; e.barkT = now; BARK.lastCat[cat] = i;
+  const src = actx.createBufferSource(); src.buffer = b; src.playbackRate.value = 0.96 + Math.random() * 0.08;
+  const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.35;
+  const out = outNode(audio.voice, pan); out.gain.value = 0.25 + g * 0.75; src.connect(bp); bp.connect(out); src.start();
+}
+function barkNear(x, z, cat, maxD = 16, pred = () => true) {
+  let best = null, bd = maxD; for (const e of enemies) { if (!e.alive || e.hidden || e.kind || e.remote || !pred(e)) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < bd) { bd = d; best = e; } }
+  if (best) bark(best, cat); return best;
+}
+let barkTimer = 4;
+function updateBarks(dt) {   // fight chatter every few seconds
+  if (VS.on || !BARK.man) return; barkTimer -= dt; if (barkTimer > 0) return; barkTimer = 5 + Math.random() * 5;
+  const act = enemies.filter(e => e.alive && e.active && !e.hidden && !e.kind && Math.hypot(e.x - P.x, e.z - P.z) < 20); if (!act.length) return;
+  const seeing = act.filter(e => e.los), e = (seeing.length ? seeing : act)[Math.floor(Math.random() * (seeing.length || act.length))];
+  bark(e, !seeing.length ? 'lost' : hidden() ? 'cover' : 'fight');
+}
 // ================================================================== state
 const ashModel = makeAsh(), dannyModel = makeAsh({ danny: true }); let ash = ashModel; scene.add(ash.root);
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false }));
@@ -1556,11 +1668,11 @@ function fireWeapon() {
 function startReload() {
   const W = WEAPONS[P.weapon], inv = P.inv_[P.weapon];
   if (inv.reserve <= 0) { toast('OUT OF AMMO'); equip('pistols', true); toast('4× PISTOLS'); return; }
-  P.reload = W.reload; toast('RELOAD');
+  P.reload = W.reload; toast('RELOAD'); sfxReload(0);
 }
 function finishReload() {
   const W = WEAPONS[P.weapon], inv = P.inv_[P.weapon], need = W.mag - inv.mag, take = Math.min(need, inv.reserve);
-  inv.mag += take; if (inv.reserve !== Infinity) inv.reserve -= take; updateWeaponHud();
+  inv.mag += take; if (inv.reserve !== Infinity) inv.reserve -= take; updateWeaponHud(); sfxReload(1);
 }
 
 // ================================================================== damage
@@ -1588,10 +1700,10 @@ function damageEnemy(e, d, raw, w, bvx, bvz) {
   e.hp -= d * mult; e.flash = 0.08; if (!e.kind || e.type === 'twin') e.hitT = 0.16; P.focus = Math.min(100, P.focus + 2.2);
   if (!e.active) { if (e.stealthy && flags.dark) alertEnemy(e); else activateZone(e.zone); }
   if (e.kind === 'kane' && e.hp <= 0 && !e.k.escape) { e.hp = 1; return; } // always gets to run for the boat
-  if (e.hp <= 0) killEnemy(e);
+  if (e.hp <= 0) killEnemy(e); else if (!e.kind && Math.random() < 0.3) bark(e, 'hurt');
 }
 function killEnemy(e) {
-  e.alive = false; stats.kills++; P.focus = Math.min(100, P.focus + (bt ? 6 : 12));
+  e.alive = false; if (!e.kind) after(0.5, () => barkNear(e.x, e.z, 'down', 16, o => o.active)); stats.kills++; P.focus = Math.min(100, P.focus + (bt ? 6 : 12));
   spark(e.x, 1.2 + e.y, e.z, 0x8a0a14, 14, 5); e.m.hb.visible = false; e.deathT = 0; e.face = Math.atan2(P.x - e.x, P.z - e.z); e.m.root.rotation.y = e.face; if (!e.flying) splat(e.x, e.z, 0.9);
   if (e.laser) { scene.remove(e.laser); e.laser = null; } if (e.decal) { scene.remove(e.decal); e.decal = null; }
   if (e.perch) { e.perch.perchOf = null; e.deathFall = true; }
@@ -1681,7 +1793,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 function activateZone(z) {
   for (const e of enemies) if (e.zone === z && e.alive) {
     if (e.hidden && e.delay && !e.delayArmed) { e.delayArmed = true; after(e.delay.after, () => { if (!e.alive) return; e.x = e.delay.at[0]; e.z = e.delay.at[1]; hideEnemy(e, false); e.active = true; }); }
-    if (!e.hidden && !e.active) { e.active = true; e.cd = Math.max(e.cd, 0.9 + Math.random() * 1.4); } // a beat to react before they open fire
+    if (!e.hidden && !e.active) { e.active = true; e.cd = Math.max(e.cd, 0.9 + Math.random() * 1.4); if (!flags['spot' + z]) { flags['spot' + z] = true; const ee = e; after(0.25, () => bark(ee, 'spot', true)); } } // a beat to react before they open fire
   }
 }
 function inRect(r) { return P.x > r[0] && P.x < r[2] && P.z > r[1] && P.z < r[3]; }
@@ -1867,7 +1979,7 @@ function enemyFire(e, a, override) {
   const c = override || e.cfg, sc = (e.cfg.scale || 1), mx = e.x + Math.sin(a)*0.7*sc, mz = e.z + Math.cos(a)*0.7*sc, n = c.pellets || 1;
   const extra = (hidden() ? 0.12 : 0) + (inDark() ? 0.08 : 0); // harder to hit a man tucked against a wall, or in the dark
   for (let i = 0; i < n; i++) spawnBullet(mx, mz, a + (Math.random()-0.5) * (c.spread + extra) * 2, c.bs * 0.88 * (0.9 + Math.random()*0.2), c.dmg, 'e', { ignore: e.perch, y: 1.45 + (e.y ? 0.6 : 0) });
-  spark(mx, 1.45 + e.y, mz, 0xffc060, 3, 2); sfx(n > 1 ? 's' : 'e');
+  spark(mx, 1.45 + e.y, mz, 0xffc060, 3, 2); sfx(n > 1 ? 's' : 'e', e.x, e.z);
 }
 function spawnAdds(types, boss) {
   const alive = enemies.filter(e => e.alive && !e.hidden && e.zone === boss.zone && !e.kind).length;
@@ -2124,7 +2236,7 @@ function blackout(c) {
 }
 const inDark = () => flags.dark && G.blackout && inRect(G.blackout.rect);
 function alertEnemy(e) {
-  if (e.active || !e.alive) return; e.active = true; e.cd = Math.max(e.cd, 0.7 + Math.random() * 0.6); e.sus = 1;
+  if (e.active || !e.alive) return; e.active = true; bark(e, 'spot'); e.cd = Math.max(e.cd, 0.7 + Math.random() * 0.6); e.sus = 1;
   for (const o of enemies) if (o.stealthy && !o.active && o.alive && Math.hypot(o.x - e.x, o.z - e.z) < 7) { o.active = true; o.cd = Math.max(o.cd, 1 + Math.random()); }
 }
 function stealthSense(e, dist, toP) {
@@ -2234,7 +2346,7 @@ function twinShot(e, a, kind) {
   const sc = 0.75, mx = e.x + Math.sin(a) * sc, mz = e.z + Math.cos(a) * sc, y = 1.45 + (e.y ? 0.6 : 0);
   if (kind === 'snipe') { spawnBullet(mx, mz, a, 34, e.enraged ? 30 : 26, 'e', { ignore: e.perch, y, life: 1.4 }); sfx('r'); }
   else if (kind === 'knives') { for (let i = -2; i <= 2; i++) spawnBullet(mx, mz, a + i * 0.2, 22, 9, 'e', { y, life: 0.55, col: 0xf4f4f4 }); sfx('h'); }
-  else { spawnBullet(mx, mz, a + (Math.random() - 0.5) * 0.28, 21 * 0.88, 6, 'e', { ignore: e.perch, y }); sfx('e'); }
+  else { spawnBullet(mx, mz, a + (Math.random() - 0.5) * 0.28, 21 * 0.88, 6, 'e', { ignore: e.perch, y }); sfx('e', e.x, e.z); }
   spark(mx, y, mz, 0xffc060, 2, 1.5);
 }
 function updateTwin(e, dt, dist, toP) {
@@ -2336,7 +2448,7 @@ function updateEnemy(e, dt) {
     }
     if (e.kind !== 'kane_scripted' && e.kind !== 'twin' && e.kind !== 'gunship' && e.kind !== 'vane') {
       e.cd -= dt * (e.phase2 ? 1.4 : 1);
-      if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = (e.burstCfg ? 0.09 : c.gap); enemyFire(e, toP, e.burstCfg); if (!e.burst) e.burstCfg = null; } }
+      if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = (e.burstCfg ? 0.09 : c.gap); enemyFire(e, toP, e.burstCfg); if (!e.burst) { e.burstCfg = null; if (Math.random() < 0.18) bark(e, 'reload'); } } }
       else if (e.tele > 0) {
         e.tele -= dt;
         if (e.laser) { const L = Math.min(dist, 30); e.laser.scale.z = L; e.laser.position.set(e.x + Math.sin(toP)*L/2, 1.45 + e.y*0.5, e.z + Math.cos(toP)*L/2); e.laser.rotation.y = toP; }
@@ -2480,6 +2592,12 @@ function step(rdt) {
     if (cp.t <= 0) { cranePending.splice(i, 1); dropContainer(cp); } }
   flood -= rdt; if (flood <= 0) { flood = 0.25; nav.flood(P.x, P.z); }
   for (const e of enemies) if (!e.remote) updateEnemy(e, wdt);
+  updateBarks(rdt);
+  // footsteps: Ash every stride, enemies nearby (and VS players) by how far they've walked
+  { const sp = Math.hypot(P.vx, P.vz); if (P.jump) { if (P.jump.landed && !P.jump.stepped) { P.jump.stepped = true; footstep(P.x, P.z, 0.9, true); } }
+    else if (sp > 0.6) { P.stepAcc = (P.stepAcc || 0) + sp * rdt; const stride = sp > 4.6 ? 1.15 : 0.8; if (P.stepAcc > stride) { P.stepAcc = 0; footstep(P.x, P.z, 0.45 + Math.min(0.4, sp / 16)); } } }
+  for (const e of enemies) { if (!e.alive || e.hidden || e.flying || e.perch) continue; const dx = e.x - (e._sx ?? e.x), dz = e.z - (e._sz ?? e.z); e._sx = e.x; e._sz = e.z;
+    const d = Math.hypot(dx, dz); if (d > 1.5) continue; e.stepAcc = (e.stepAcc || 0) + d; if (e.stepAcc > 0.85) { e.stepAcc = 0; if (Math.hypot(e.x - P.x, e.z - P.z) < 18) footstep(e.x, e.z, e.kind ? 0.55 : 0.32, e.kind === 'brutus'); } }
   // bullets
   for (const b of bullets) {
     if (!b.alive) continue; b.life -= wdt; if (b.life <= 0) { b.alive = false; b.mesh.visible = false; continue; }
@@ -2505,7 +2623,7 @@ function step(rdt) {
         break;
       }
       const c = pointHit(b.x, b.z, b.ignore, b.from === 'p');
-      if (c) { b.alive = false; spark(b.x, 1.4, b.z, c.glass ? 0x6fd0ff : 0xffb050, 3, 3); if (!c.glass && Math.random() < 0.35) puff(b.x, 1.3, b.z, 0x8a8478, 0.3);
+      if (c) { b.alive = false; spark(b.x, 1.4, b.z, c.glass ? 0x6fd0ff : 0xffb050, 3, 3); if (Math.random() < (b.from === 'p' ? 0.35 : 0.5)) sfxImpact(b.x, b.z, !c.smash); if (!c.glass && Math.random() < 0.35) puff(b.x, 1.3, b.z, 0x8a8478, 0.3);
         if (c.explosive && b.from === 'p') { c.hp -= b.dmg; if (c.hp <= 0) explode(c); }
         if (c.smash) hitProp(c, b.dmg, b.x, b.z);
         if (c.breakable) { c.hp -= b.dmg; if (c.prop) c.prop.material.opacity = 0.22 + 0.3 * (1 - Math.max(0, c.hp) / 40); if (c.hp <= 0) shatter(c); }
@@ -2991,7 +3109,7 @@ function start(n, full = true) {
 }
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause'); } else if (!on && state === 'paused') { state = 'play'; show(null); last = performance.now(); } }
 function die(reason) {
-  if (state === 'dead') return;
+  if (state === 'dead') return; barkNear(P.x, P.z, 'win', 22);
   state = 'dead';
   const tips = ['Switch brothers with TAB or the ⇄ button. Only Danny can crack Vane\'s vault.', 'In a standoff, fire when the white ring lands on the gold band.', 'In a blackout, stay out of the flashlight beams and come up behind guards for a silent TAKEDOWN.', 'The gunship marks its strafing runs and rockets on the ground. Jump out of the red.', 'Push into a wall to take cover. Shots barely hurt until you pop out to fire.', 'Up close, MELEE: punch, punch, kick. The kick knocks them flat.', 'JUMP dives the way you are moving. Bullets can\'t touch you in the air, and you keep shooting.', 'Bullet Time slows everything but you. Use it when you open a door.',
                 'Dead-Eye kills up to six targets in sight. Save it for a crowded room.', 'Armoured thugs shrug off pistols. Swap to the shotgun or rifle.',
@@ -3098,7 +3216,7 @@ function applySettings() {
   if (audio.master) { audio.master.gain.value = SET.master / 100; audio.music.gain.value = SET.music / 100 * 0.5; audio.sfx.gain.value = SET.sfx / 100; }
 }
 for (const [id, key] of [['volMaster', 'master'], ['volMusic', 'music'], ['volSfx', 'sfx'], ['volVoice', 'voice'], ['volAmb', 'amb'], ['ctlSize', 'cs']]) $(id).addEventListener('input', e => { SET[key] = +e.target.value; saveSettings(); applySettings(); });
-$('volVoiceRow').style.display = window.VOICES_ON ? '' : 'none';   // voices are off for now (missions/voices.js)
+$('volVoiceRow').style.display = '';   // the Voices slider sets the guards' shouts (story narration stays off: missions/voices.js)
 $('optUnlock').addEventListener('change', e => { SET.unlockAll = e.target.checked; saveSettings(); renderMissionList(); });
 function openSettings(from) { settingsFrom = from; renderSettings(); renderFireModes(); show('settings'); }
 $('setBtn').addEventListener('click', () => openSettings('title'));
@@ -3402,7 +3520,7 @@ function boot() {
   loadAshModel(); loadEnemyModels(); loadStoryModels();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
-window.__game = { get stickL() { return stickL; },  VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { BARK, surfaceAt, footstep, bark, get stickL() { return stickL; },  VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
