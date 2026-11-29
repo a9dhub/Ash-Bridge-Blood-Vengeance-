@@ -188,6 +188,15 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
 #online[hidden] { display: none; }
 #online .dot { width: 9px; height: 9px; border-radius: 50%; background: #3fd17a; box-shadow: 0 0 8px #3fd17a; }
 #online.off .dot { background: #777; box-shadow: none; } #online.off { color: var(--dim); }
+#crosshair { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); pointer-events: none; }
+#crosshair[hidden] { display: none; }
+#crosshair i { position: absolute; background: rgba(255,255,255,.85); box-shadow: 0 0 3px #000; }
+#crosshair i:nth-child(1), #crosshair i:nth-child(2) { width: 2px; height: 8px; left: 14px; } #crosshair i:nth-child(1) { top: 0; } #crosshair i:nth-child(2) { bottom: 0; }
+#crosshair i:nth-child(3), #crosshair i:nth-child(4) { height: 2px; width: 8px; top: 14px; } #crosshair i:nth-child(3) { left: 0; } #crosshair i:nth-child(4) { right: 0; }
+#crosshair b { position: absolute; left: 13px; top: 13px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+#crosshair.on i, #crosshair.on b { background: #ff3a2a; }
+#crosshair.hit { transform: translate(-50%, -50%) scale(1.25); }
+#viewBtn { font-size: 11px; letter-spacing: .08em; }
 #vsMsg { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
 #vsMsg[hidden] { display: none; }
 #vsMsg .vsbox { text-align: center; padding: 18px 26px; background: rgba(8,6,10,.7); border-radius: 6px; pointer-events: auto; max-width: 90vw; }
@@ -275,11 +284,12 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
     <div id="coverTag">IN COVER</div>
   </div>
   <div class="tc"><div id="objective"></div><div id="timer"></div></div>
-  <div class="tr"><span id="foes"></span><button class="iconbtn wide" id="switchBtn" hidden>⇄ DANNY</button><button class="iconbtn" id="pauseBtn" aria-label="Pause">II</button></div>
+  <div class="tr"><span id="foes"></span><button class="iconbtn wide" id="switchBtn" hidden>⇄ DANNY</button><button class="iconbtn" id="viewBtn" aria-label="Change camera view">CAM</button><button class="iconbtn" id="pauseBtn" aria-label="Pause">II</button></div>
   <canvas id="minimap" width="320" height="320" aria-label="Map. Tap to show the whole level."></canvas>
   <div id="standoff" hidden><div class="band"></div><div class="ring"></div><div class="slabel">DRAW!</div></div>
   <div id="bossbar" hidden><div class="label" id="bossName"></div><div class="bar"><i id="bossFill"></i></div></div>
   <ol id="vsBoard" hidden></ol>
+  <div id="crosshair" hidden><i></i><i></i><i></i><i></i><b></b></div>
 <div id="subtitle"></div>
   <div id="toast"></div>
   <div id="hint"></div>
@@ -353,6 +363,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
   <div class="card setcard">
     <h2>Settings</h2>
     <div class="optrow">Difficulty<div class="seg" role="radiogroup" aria-label="Difficulty" id="diffSeg"></div><div class="optnote" id="diffNote"></div></div>
+    <div class="optrow">Camera<div class="seg" role="radiogroup" aria-label="Camera view" id="viewSeg"></div><div class="optnote" id="viewNote"></div></div>
     <div class="optrow">Shooting<div class="seg" role="radiogroup" aria-label="Shooting mode" id="fmTitle"></div><div class="optnote" id="fmNoteTitle"></div></div>
     <label class="slider" for="volMaster">Master volume <input type="range" id="volMaster" min="0" max="100"></label>
     <label class="slider" for="volMusic">Music <input type="range" id="volMusic" min="0" max="100"></label>
@@ -374,6 +385,7 @@ h2 { font-size: clamp(28px, 6vw, 44px); color: var(--paper); text-shadow: 0 0 22
       <li><b>Melee:</b> the button appears when someone is in reach. Punch, punch, kick. In the dark it becomes a silent takedown.</li>
       <li><b>Weapons:</b> enemies drop Uzis, shotguns and rifles. Shotguns and rifles go through armour.</li>
       <li><b>Focus:</b> hits and kills fill it. Spend it on Bullet Time, or at full on Dead-Eye (marks up to six targets).</li>
+      <li><b>Camera:</b> tap <b>CAM</b> (or press T) to switch between top-down, behind Ash, and first person. In the last two you aim where you look: move the mouse (click the game to lock it), or drag the right side of the screen. With Auto-fire on, Ash shoots when an enemy is under the crosshair.</li>
       <li><b>Map:</b> top right. Red is an enemy, gold is where to go. Tap it for the whole level.</li>
       <li><b>Brothers:</b> once Danny is free, switch with TAB or the ⇄ button. Only Danny can crack Vane's vault.</li>
     </ul>
@@ -673,6 +685,7 @@ function dressProp(m, name, w, d, h, c) {
   B(w + 0.03, 0.05, d + 0.03, dark, 0, h / 2 + 0.02, 0); // everything else: a trim edge on top
 }
 let level = null; // THREE.Group holding the current mission's static geometry
+let wallMeshes = [], wallCaps = [];
 function box(w,h,d,c,x,y,z,parent,shadow=true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), typeof c === 'number' ? lam(c) : c);
   m.position.set(x,y,z); m.castShadow = shadow; m.receiveShadow = true; (parent || level || scene).add(m); return m;
@@ -747,7 +760,7 @@ function buildLevel(n) {
   neonLights.forEach(l => scene.remove(l));
   MN = n; D = MISSIONS[n]; G = D.game || {};
   level = new THREE.Group(); scene.add(level);
-  colliders = []; explosives = []; walkRects = []; propsByName = {};
+  colliders = []; explosives = []; walkRects = []; propsByName = {}; wallMeshes = []; wallCaps = [];
   for (const [name,x1,z1,x2,z2,c] of D.floors) {
     box(x2-x1, 0.1, z2-z1, /water/i.test(name) ? new THREE.MeshLambertMaterial({ color: c, emissive: 0x020812 }) : floorMat(name, c, x2-x1, z2-z1), (x1+x2)/2, -0.05, (z1+z2)/2, level, false);
     if (!/water/i.test(name)) walkRects.push([x1,z1,x2,z2]);
@@ -758,10 +771,10 @@ function buildLevel(n) {
       const s = cuts[i], e = cuts[i+1]; if (e - s < 0.01) continue;
       const mid = (s+e)/2, len = e - s, h = glass ? 2.4 : WALL_H, mat = glass ? glassMat : wallMat(wc || 0x6f6560);
       const gm = breakable ? glassMat.clone() : mat;
-      if (!glass) { if (horiz) { box(len+WT+0.05, 0.07, WT+0.05, 0x0b0a0d, mid, h+0.035, z1, level, false); box(len+WT, 0.14, WT+0.05, 0x241c18, mid, 0.07, z1, level, false); }
-        else { box(WT+0.05, 0.07, len+WT+0.05, 0x0b0a0d, x1, h+0.035, mid, level, false); box(WT+0.05, 0.14, len+WT, 0x241c18, x1, 0.07, mid, level, false); } }
-      if (horiz) { const w = box(len+WT, h, WT, gm, mid, h/2, z1, level, !glass); if (!glass) worldUV(w.geometry, len+WT, h, WT, 1.6); colliders.push({ x1:s-WT/2, x2:e+WT/2, z1:z1-WT/2, z2:z1+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
-      else       { const w = box(WT, h, len+WT, gm, x1, h/2, mid, level, !glass); if (!glass) worldUV(w.geometry, WT, h, len+WT, 1.6); colliders.push({ x1:x1-WT/2, x2:x1+WT/2, z1:s-WT/2, z2:e+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
+      if (!glass) { if (horiz) { wallCaps.push(box(len+WT+0.05, 0.07, WT+0.05, 0x0b0a0d, mid, h+0.035, z1, level, false)); box(len+WT, 0.14, WT+0.05, 0x241c18, mid, 0.07, z1, level, false); }
+        else { wallCaps.push(box(WT+0.05, 0.07, len+WT+0.05, 0x0b0a0d, x1, h+0.035, mid, level, false)); box(WT+0.05, 0.14, len+WT, 0x241c18, x1, 0.07, mid, level, false); } }
+      if (horiz) { const w = box(len+WT, h, WT, gm, mid, h/2, z1, level, !glass); if (!glass) { worldUV(w.geometry, len+WT, h, WT, 1.6); wallMeshes.push({ m: w, W: len+WT, D: WT }); } colliders.push({ x1:s-WT/2, x2:e+WT/2, z1:z1-WT/2, z2:z1+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
+      else       { const w = box(WT, h, len+WT, gm, x1, h/2, mid, level, !glass); if (!glass) { worldUV(w.geometry, WT, h, len+WT, 1.6); wallMeshes.push({ m: w, W: WT, D: len+WT }); } colliders.push({ x1:x1-WT/2, x2:x1+WT/2, z1:s-WT/2, z2:e+WT/2, h:3, glass, breakable, hp: 40, prop: w }); }
     }
     if (!glass) for (const [s,e] of gaps) { const mid = (s+e)/2;
       if (horiz) box(e-s, 0.02, 0.4, 0xb08a3a, mid, 0.02, z1, level, false); else box(0.4, 0.02, e-s, 0xb08a3a, x1, 0.02, mid, level, false); }
@@ -798,7 +811,7 @@ function buildLevel(n) {
       const col = { x1: 0, x2: 0, z1: T.z - T.width / 2, z2: T.z + T.width / 2, h: T.h, prop: mesh, name: 'Freight car', train: true, len, off: true };
       colliders.push(col); train.cars.push(col); });
     train.len = T.cars.reduce((a, l) => a + l, 0) + T.gap * (T.cars.length - 1); }
-  nav = createNav();
+  nav = createNav(); applyWallHeight();
 }
 const solid = c => !(c.explosive && !c.alive) && !c.off;
 function inWalk(x, z) { for (const r of walkRects) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return true; return false; }
@@ -1413,14 +1426,18 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyQ') cycleWeapon(1);
     if (e.code === 'Tab' || e.code === 'KeyC') { e.preventDefault(); switchBrother(); }
     if (/^Digit[1-4]$/.test(e.code)) equip(WORDER[+e.code.slice(5) - 1]);
+    if (e.code === 'KeyT') cycleView();
     if (e.code === 'KeyP' || e.code === 'Escape') pause(true);
   } else if (state === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) pause(false);
   else if (state === 'dialog' && (e.code === 'Space' || e.code === 'Enter')) nextLine();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('wheel', e => { if (state === 'play') cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
-renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.used = true; } });
-renderer.domElement.addEventListener('pointerdown', e => { if (standoff && state === 'play') { resolveStandoff(); return; } if (e.pointerType === 'mouse' && e.button === 2) { if (state === 'play') melee(); return; } if (e.pointerType === 'mouse') { mouse.down = true; mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; } });
+renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.used = true;
+  if (view !== 'top' && state === 'play') lookBy(e.movementX || 0, e.movementY || 0); } });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && view !== 'top' && state === 'play' && vm.hadLock) pause(true); vm.hadLock = !!document.pointerLockElement; });
+renderer.domElement.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && view !== 'top' && state === 'play' && !document.pointerLockElement) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {} }
+  if (standoff && state === 'play') { resolveStandoff(); return; } if (e.pointerType === 'mouse' && e.button === 2) { if (state === 'play') melee(); return; } if (e.pointerType === 'mouse') { mouse.down = true; mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; } });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') mouse.down = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 
@@ -1430,12 +1447,13 @@ touchLayer.addEventListener('pointerdown', e => {
   if (standoff && state === 'play') { resolveStandoff(); return; }
   if (e.pointerType === 'mouse' || state !== 'play') return;
   const s = e.clientX < innerWidth / 2 ? stickL : stickR; if (s.id !== null) return;
-  s.id = e.pointerId; s.ox = e.clientX; s.oy = e.clientY; s.vx = s.vy = 0;
+  s.id = e.pointerId; s.ox = e.clientX; s.oy = e.clientY; s.vx = s.vy = 0; s.lx = e.clientX; s.ly = e.clientY;
   s.el.style.left = s.ox + 'px'; s.el.style.top = s.oy + 'px'; s.el.classList.add('active'); s.el.classList.remove('parked'); s.el.firstElementChild.style.transform = '';
   try { touchLayer.setPointerCapture(e.pointerId); } catch (err) {}
 });
 touchLayer.addEventListener('pointermove', e => {
   const s = stickFor(e); if (!s) return;
+  if (s === stickR && view !== 'top') { lookBy((e.clientX - (s.lx ?? e.clientX)) * 1.6, (e.clientY - (s.ly ?? e.clientY)) * 1.6); s.lx = e.clientX; s.ly = e.clientY; }   // right thumb drags the view
   let dx = e.clientX - s.ox, dy = e.clientY - s.oy; const l = Math.hypot(dx, dy);
   if (l > SR) { s.ox += dx * (1 - SR/l); s.oy += dy * (1 - SR/l); dx = e.clientX - s.ox; dy = e.clientY - s.oy; s.el.style.left = s.ox + 'px'; s.el.style.top = s.oy + 'px'; }
   s.vx = dx / SR; s.vy = dy / SR; s.el.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; s.el.classList.remove('parked');
@@ -1608,10 +1626,127 @@ function startDeadEye() {
   deadEye = { twinKill, t: 0, targets: t, idx: 0, marks: t.map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 24), markMat); m.rotation.x = -Math.PI/2; m.renderOrder = 6; scene.add(m); return m; }) };
   toast('DEAD-EYE');
 }
+// ================================================================== CAMERA VIEWS: top-down, behind (third person), first person
+const VIEWS = [['top', 'Top-down', 'The classic view from above.'], ['tps', 'Behind', 'The camera sits over Ash\'s shoulder. Look around to aim; the crosshair shows where he shoots.'],
+  ['fps', 'First person', 'See through Ash\'s eyes, guns in hand. Look around to aim.']];
+let view = 'top'; try { view = localStorage.getItem('ab_view') || 'top'; } catch (e) {} if (!VIEWS.some(v => v[0] === view)) view = 'top';
+const look = { yaw: Math.PI, pitch: -0.04, assist: null }, TALL_WALL = 3.2;
+let tpsDist = 3.4, lookSens = 1;
+function applyWallHeight() {   // cutaway walls from above; full-height rooms when you're down at eye level
+  const H = view === 'top' || state === 'cutscene' ? WALL_H : TALL_WALL;
+  for (const w of wallMeshes) { if (Math.abs(w.m.geometry.parameters.height - H) < 0.01) continue; w.m.geometry.dispose(); w.m.geometry = worldUV(new THREE.BoxGeometry(w.W, H, w.D), w.W, H, w.D, 1.6); w.m.position.y = H / 2; }
+  for (const c of wallCaps) c.position.y = H + 0.035;
+}
+function setView(v, quiet) {
+  if (!VIEWS.some(x => x[0] === v)) return; view = v; try { localStorage.setItem('ab_view', v); } catch (e) {}
+  applyWallHeight(); camera.near = v === 'top' ? 0.5 : 0.05; camera.far = v === 'top' ? 130 : 90; camera.updateProjectionMatrix();
+  scene.fog.near = v === 'top' ? 30 : 9; scene.fog.far = v === 'top' ? 70 : 58;
+  look.yaw = P.aimA; look.pitch = v === 'fps' ? -0.04 : -0.12; $('crosshair').hidden = v === 'top'; vm.root.visible = false;
+  if (v === 'top' && document.pointerLockElement) document.exitPointerLock();
+  renderViewSeg(); if (!quiet && (state === 'play' || state === 'paused')) toast(VIEWS.find(x => x[0] === v)[1].toUpperCase() + ' VIEW');
+}
+function cycleView() { const i = VIEWS.findIndex(x => x[0] === view); setView(VIEWS[(i + 1) % VIEWS.length][0]); }
+function renderViewSeg() {
+  const box_ = $('viewSeg'); if (!box_) return; box_.innerHTML = '';
+  for (const [k, label, desc] of VIEWS) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === view)); b.textContent = label;
+    b.addEventListener('click', () => setView(k, true)); box_.appendChild(b); if (k === view) $('viewNote').textContent = desc; }
+  $('viewBtn').textContent = view === 'top' ? 'CAM ▾' : view === 'tps' ? 'CAM ◐' : 'CAM ●';
+}
+// looking: mouse (locked or not) on desktop, dragging the right half of the screen on touch
+function lookBy(dx, dy) { look.yaw -= dx * 0.0026 * lookSens; look.pitch = Math.max(-0.75, Math.min(0.6, look.pitch - dy * 0.0021 * lookSens)); }
+// where Ash aims and whether he fires, in the eye-level views. A gentle pull toward an enemy under the crosshair (stronger on touch).
+function viewAim(rdt) {
+  let tgt = null, bd = 1;
+  for (const e of enemies) { if (!targetable(e) || (e.remote && e.inv)) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d > 32 || d < 0.3) continue;
+    let da = Math.atan2(e.x - P.x, e.z - P.z) - look.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); const tol = Math.min(0.22, 1.1 / d + 0.03);
+    if (Math.abs(da) < tol && Math.abs(da) < bd && (e.flying || los(P.x, P.z, e.x, e.z, null, true))) { bd = Math.abs(da); tgt = { e, da, d }; } }
+  if (tgt && (isTouch || fireMode === 'auto')) look.yaw += tgt.da * Math.min(1, rdt * (isTouch ? 5 : 2.5));
+  const on = !!tgt && Math.abs(tgt.da) < Math.min(0.13, 0.7 / tgt.d + 0.025); $('crosshair').classList.toggle('on', on);
+  const fire = mouse.down || fireHeld || (fireMode === 'auto' && on) || (fireMode === 'stick' && stickR.id !== null);
+  return { a: look.yaw, fire };
+}
+// camera for the eye-level views (called from render)
+function viewCamera(rdt) {
+  const fx = Math.sin(look.yaw), fz = Math.cos(look.yaw), rx = -fz, rz = fx, cp = Math.cos(look.pitch), sp = Math.sin(look.pitch);
+  const spd = Math.hypot(P.vx, P.vz), bob = !P.jump && spd > 0.5 ? Math.sin(P.gphase || 0) * 0.035 * Math.min(1, spd / 6) : 0;
+  if (view === 'fps') {
+    const eye = P.y + (hidden() ? 1.25 : 1.62) + bob; camera.position.set(P.x + fx * 0.15, eye, P.z + fz * 0.15);
+    camera.lookAt(camera.position.x + fx * cp, eye + sp, camera.position.z + fz * cp);
+  } else {   // over the right shoulder; the camera pulls in when a wall is behind Ash
+    const sh = 0.6, want = 3.4; let dist = want;
+    for (let d = 0.5; d <= want; d += 0.15) { const k = Math.min(1, d / 1.2), x = P.x - fx * d + rx * sh * k, z = P.z - fz * d + rz * sh * k;
+      if (colliders.some(c => !c.off && (c.h || 0) >= 2 && x > c.x1 - 0.2 && x < c.x2 + 0.2 && z > c.z1 - 0.2 && z < c.z2 + 0.2)) { dist = Math.max(0.5, d - 0.3); break; } }
+    tpsDist += (dist - tpsDist) * Math.min(1, rdt * (dist < tpsDist ? 25 : 4));
+    const k = Math.min(1, tpsDist / 1.2), cx = P.x - fx * tpsDist + rx * sh * k, cz = P.z - fz * tpsDist + rz * sh * k, cy = P.y + 1.85 - sp * 1.1 + bob * 0.5;
+    camera.position.set(cx, cy, cz); camera.lookAt(P.x + fx * 8 * cp + rx * sh * 0.5, P.y + 1.5 + sp * 8, P.z + fz * 8 * cp + rz * sh * 0.5);
+  }
+  if (shake > 0) { camera.rotation.z += (Math.random() - .5) * shake * 0.05; camera.position.y += (Math.random() - .5) * shake * 0.1; shake = Math.max(0, shake - rdt * 2); }
+  camLook.set(P.x, 0.8, P.z);   // rain falls around Ash
+}
+// ---------- FIRST-PERSON HANDS AND GUNS: a separate little scene drawn over the world
+const vm = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(62, 1, 0.01, 10), root: new THREE.Group(), sets: {}, kick: 0, cur: null, flash: null };
+vm.scene.add(vm.root); vm.root.visible = false;
+vm.scene.add(new THREE.HemisphereLight(0x8890a8, 0x140c10, 0.45)); { const k = new THREE.DirectionalLight(0xffd2a8, 0.85); k.position.set(0.6, 1, 0.8); vm.scene.add(k); const r = new THREE.DirectionalLight(0xff3aa8, 0.3); r.position.set(-1, 0.4, -0.6); vm.scene.add(r); }
+vm.light = new THREE.PointLight(0xffc070, 0, 2); vm.light.position.set(0, -0.1, -0.7); vm.scene.add(vm.light);
+function vmArm(side, sleeve) {   // a sleeve, a white cuff and a hand; the hand holds things at its origin
+  const g = new THREE.Group(), cloth = new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 0.7, metalness: 0.05 }), skin = new THREE.MeshStandardMaterial({ color: 0x2a170e, roughness: 0.65 });
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.5, 12), cloth); arm.rotation.x = Math.PI / 2; arm.position.set(0, -0.02, 0.27); g.add(arm);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.03, 12), new THREE.MeshLambertMaterial({ color: 0xe8e6e0 })); cuff.rotation.x = Math.PI / 2; cuff.position.set(0, -0.02, 0.03); g.add(cuff);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), skin); hand.scale.set(0.85, 1, 1.15); hand.position.set(0, -0.03, -0.02); g.add(hand);
+  for (let f = 0; f < 3; f++) { const fg = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.03, 4, 6), skin); fg.rotation.z = Math.PI / 2; fg.position.set(0, -0.055 - f * 0.012 + 0.02, -0.06 + f * 0.004); g.add(fg); }
+  const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.06), skin); thumb.position.set(-side * 0.045, -0.005, -0.04); g.add(thumb);
+  return g;
+}
+// first-person guns, built at real size: forward is -z, the origin is the middle of the grip (where the fist closes)
+const VMM = { metal: new THREE.MeshStandardMaterial({ color: 0x2a2c31, metalness: 0.75, roughness: 0.32 }), dark: new THREE.MeshStandardMaterial({ color: 0x151517, metalness: 0.5, roughness: 0.5 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x5a301a, metalness: 0.05, roughness: 0.55 }), bright: new THREE.MeshStandardMaterial({ color: 0x8a8e96, metalness: 0.9, roughness: 0.2 }) };
+function vmGun(kind) {
+  const g = new THREE.Group(), B = (w, h, d, m, x, y, z, rx = 0) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.rotation.x = rx; g.add(k); return k; };
+  const C = (r, l, m, x, y, z, seg = 12) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg), m); k.rotation.x = Math.PI / 2; k.position.set(x, y, z); g.add(k); return k; };
+  if (kind === 'pistol') {   // a 1911: slide, frame, wooden grip, trigger guard, sights
+    B(0.03, 0.03, 0.2, VMM.metal, 0, 0.062, -0.07); B(0.028, 0.02, 0.15, VMM.dark, 0, 0.038, -0.045); B(0.029, 0.1, 0.048, VMM.wood, 0, -0.005, 0.015, 0.22);
+    const tg = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14, Math.PI), VMM.dark); tg.rotation.set(0, Math.PI / 2, Math.PI); tg.position.set(0, 0.03, -0.04); g.add(tg);
+    C(0.007, 0.02, VMM.dark, 0, 0.065, -0.175); B(0.006, 0.008, 0.008, VMM.dark, 0, 0.081, -0.16); B(0.02, 0.008, 0.008, VMM.dark, 0, 0.081, 0.02); B(0.031, 0.012, 0.03, VMM.bright, 0, 0.066, 0.0); }
+  else if (kind === 'uzi') { // boxy receiver, magazine in the grip, short barrel, folded stock
+    B(0.045, 0.055, 0.25, VMM.metal, 0, 0.065, -0.07); B(0.032, 0.11, 0.04, VMM.dark, 0, -0.005, 0); B(0.026, 0.07, 0.03, VMM.metal, 0, -0.09, 0.0); C(0.011, 0.06, VMM.dark, 0, 0.065, -0.22);
+    B(0.04, 0.012, 0.16, VMM.dark, 0, 0.1, 0.0); B(0.012, 0.018, 0.012, VMM.bright, 0.026, 0.08, -0.12); }
+  else if (kind === 'shotgun') { // barrel over a tube magazine, wooden pump, receiver, stock
+    C(0.014, 0.62, VMM.metal, 0, 0.07, -0.42); C(0.011, 0.5, VMM.dark, 0, 0.045, -0.36); B(0.04, 0.035, 0.16, VMM.wood, 0, 0.045, -0.38); B(0.042, 0.06, 0.2, VMM.metal, 0, 0.058, -0.05);
+    B(0.034, 0.09, 0.045, VMM.wood, 0, -0.005, 0.03, 0.35); B(0.036, 0.07, 0.24, VMM.wood, 0, 0.03, 0.17, -0.08); B(0.006, 0.008, 0.01, VMM.bright, 0, 0.088, -0.71); }
+  else { // assault rifle: receiver, handguard, barrel, curved magazine, carry sight, stock
+    B(0.038, 0.06, 0.26, VMM.metal, 0, 0.065, -0.08); B(0.044, 0.05, 0.22, VMM.dark, 0, 0.065, -0.32); C(0.01, 0.22, VMM.metal, 0, 0.07, -0.53); B(0.03, 0.1, 0.045, VMM.dark, 0, -0.005, 0.01, 0.25);
+    const mg = B(0.026, 0.13, 0.05, VMM.metal, 0, -0.02, -0.12, -0.28); mg.position.y = -0.005; B(0.02, 0.03, 0.08, VMM.dark, 0, 0.11, -0.05); B(0.034, 0.06, 0.22, VMM.dark, 0, 0.05, 0.19); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return g;
+}
+function vmBuild(weapon) {
+  if (vm.sets[weapon]) return vm.sets[weapon];
+  const g = new THREE.Group(), sleeve = flags.playing === 'danny' ? 0x1a1a1e : 0x111114, parts = { g, hands: [] };
+  const two = (kind, sc, x) => { for (const sd of [-1, 1]) { const a = vmArm(sd, sleeve); a.position.set(sd * x, -0.21, -0.42); a.rotation.set(0.04, sd * 0.14, sd * 0.38); const gun = vmGun(kind); gun.scale.setScalar(sc); gun.position.set(0, -0.02, -0.01); a.add(gun); g.add(a); parts.hands.push(a); } };   // angled in and canted so you see the guns' sides
+  if (weapon === 'pistols') two('pistol', 1.15, 0.2);
+  else if (weapon === 'uzis') two('uzi', 1.0, 0.21);
+  else { // long guns: right hand on the grip, left hand forward under the barrel
+    const r = vmArm(1, sleeve); r.position.set(0.17, -0.2, -0.34); r.rotation.set(0.03, 0.06, 0.18); g.add(r); const l = vmArm(-1, sleeve); l.position.set(0.12, -0.17, -0.7); l.rotation.set(0.1, 0.55, -0.4); g.add(l);
+    const gun = vmGun(weapon === 'shotgun' ? 'shotgun' : 'rifle'); gun.position.set(0, -0.02, 0); r.add(gun); parts.hands.push(r, l); }
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); fl.visible = false; g.add(fl); parts.flash = fl;
+  g.visible = false; vm.root.add(g); return (vm.sets[weapon] = parts);
+}
+function vmUpdate(rdt) {
+  const show = view === 'fps' && (state === 'play' || state === 'paused') && !(VS.on && state === 'vsdead'); vm.root.visible = show; if (!show) return;
+  const S = vmBuild(P.weapon); for (const k in vm.sets) vm.sets[k].g.visible = vm.sets[k] === S;
+  const spd = Math.hypot(P.vx, P.vz), mv = Math.min(1, spd / 6), ph = P.gphase || 0;
+  vm.kick += ((P.recoil || 0) - vm.kick) * Math.min(1, rdt * 30);
+  const rl = P.reload > 0 ? Math.sin(Math.min(1, 1 - P.reload / WEAPONS[P.weapon].reload) * Math.PI) : 0;
+  S.g.position.set(Math.cos(ph * 0.5) * 0.012 * mv, Math.abs(Math.sin(ph * 0.5)) * -0.016 * mv - rl * 0.22 - (P.jump ? 0.03 : 0), vm.kick * 0.05);
+  S.g.rotation.set(vm.kick * 0.12 - rl * 0.6, 0, rl * 0.25);
+  if (P.melee && S.hands[0]) { const k = Math.sin(Math.min(1, P.melee.t / P.melee.dur) * Math.PI); S.hands[P.melee.idx % 2 ? 0 : S.hands.length - 1].position.z = -0.42 - k * 0.22; }
+  const firing = P.lastShot < 0.05; S.flash.visible = firing; vm.light.intensity = firing ? 3 : 0;
+  if (firing) { const side = S.hands.length === 2 && P.weapon !== 'shotgun' && P.weapon !== 'rifle' ? (P.gun % 2 ? -1 : 1) : 0.2; S.flash.position.set(side * 0.16, -0.16, P.weapon === 'pistols' ? -0.85 : -1.15); S.flash.rotation.z = Math.random() * 3; S.flash.scale.setScalar(0.8 + Math.random() * 0.6); }
+}
 function moveInput() {
   let x = 0, z = 0;
   if (keys.KeyW || keys.ArrowUp) z -= 1; if (keys.KeyS || keys.ArrowDown) z += 1; if (keys.KeyA || keys.ArrowLeft) x -= 1; if (keys.KeyD || keys.ArrowRight) x += 1;
   if (stickL.id !== null) { x += stickL.vx; z += stickL.vy; }
+  if (view !== 'top' && !standoff) { const fx = Math.sin(look.yaw), fz = Math.cos(look.yaw); const wx = -z * fx - x * fz, wz = -z * fz + x * fx; return { len: Math.min(1, Math.hypot(x, z)), a: Math.atan2(wx, wz) }; }   // relative to where you look
   return { len: Math.min(1, Math.hypot(x, z)), a: Math.atan2(x, z) };
 }
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.4), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
@@ -1884,7 +2019,7 @@ function shotCam(sh, k) { // returns [camPos, lookAt] for shot progress k (0..1)
 }
 function playCut(shots, done) {
   if (!shots || !shots.length) { done && done(); return; }
-  cut = { kind: 'cine', shots, i: -1, t: 0, done, prev: state }; state = 'cutscene'; show('cine'); P.vx = P.vz = 0; nextShot();
+  cut = { kind: 'cine', shots, i: -1, t: 0, done, prev: state }; state = 'cutscene'; applyWallHeight(); show('cine'); P.vx = P.vz = 0; nextShot();
 }
 function nextShot() {
   if (!cut) return; cut.i++; cut.t = 0;
@@ -1898,11 +2033,11 @@ function updateCut(rdt) {
   if (cut.t >= (sh.d || 3) && !voiceBusy()) nextShot();
 }
 function endCut() {
-  const c = cut; cut = null; cutCam = null; if (!c) return; stopVoice();
+  const c = cut; cut = null; cutCam = null; if (!c) return; stopVoice(); if (c.done !== resumePlay) setTimeout(applyWallHeight, 0);
   $('comicImg').classList.remove('on'); $('comicCard').classList.remove('on');
   if (c.done) c.done(); else { state = 'play'; show(null); last = performance.now(); }
 }
-function resumePlay() { state = 'play'; show(null); last = performance.now(); }
+function resumePlay() { state = 'play'; applyWallHeight(); show(null); last = performance.now(); }
 // ---------- comics
 function playComic(id, done) {
   const C = (window.CUTSCENES || {})[id]; if (!C) { done && done(); return; }
@@ -2531,8 +2666,9 @@ function step(rdt) {
   const bx = P.x, bz = P.z; moveActor(P, P.vx * rdt, P.vz * rdt, P.r);
   updateCover(rdt, mv);
   if (Math.abs(P.x - bx) < Math.abs(P.vx * rdt) * 0.3) P.vx *= 0.5; if (Math.abs(P.z - bz) < Math.abs(P.vz * rdt) * 0.3) P.vz *= 0.5; // slide off walls
-  const aim = (deadEye || P.melee || standoff) ? { a: P.aimA, fire: false } : aimInput();
-  let da = aim.a - P.aimA; da = Math.atan2(Math.sin(da), Math.cos(da)); P.aimA += da * Math.min(1, rdt * (aim.fire ? 22 : 12));
+  const eye = view !== 'top' && !standoff && !deadEye;
+  const aim = (deadEye || P.melee || standoff) ? { a: P.aimA, fire: false } : eye ? viewAim(rdt) : aimInput();
+  let da = aim.a - P.aimA; da = Math.atan2(Math.sin(da), Math.cos(da)); P.aimA += da * Math.min(1, rdt * (aim.fire ? 22 : 12)); if (eye && !P.melee) P.aimA = look.yaw;
   P.fireT -= rdt;
   if (P.reload > 0) { P.reload -= rdt; if (P.reload <= 0) finishReload(); }
   else if (aim.fire) fireWeapon();
@@ -2713,7 +2849,7 @@ const lockSprite = (() => { const c = document.createElement('canvas'); c.width 
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.renderOrder = 7; s.visible = false; scene.add(s); return s; })();
 let lockT = 0, lockE = null;
 function updateLock(rdt) {
-  lockT -= rdt; if (lockT <= 0) { lockT = 0.12; lockE = state === 'play' && !deadEye ? nearestVisible(15, 0.45, P.aimA) : null; }
+  lockT -= rdt; if (lockT <= 0) { lockT = 0.12; lockE = state === 'play' && !deadEye && view === 'top' ? nearestVisible(15, 0.45, P.aimA) : null; }
   if (!lockE || !lockE.alive || lockE.hidden) { lockSprite.visible = false; return; }
   const sc = lockE.flying ? 4 : 1.25 * (lockE.cfg.scale || 1); lockSprite.visible = true; lockSprite.position.set(lockE.x, 1.2 + lockE.y, lockE.z);
   lockSprite.scale.set(sc, sc, 1); lockSprite.material.rotation = Math.sin(stats.t * 3) * 0.12;
@@ -2766,7 +2902,7 @@ function render(rdt) {
   { const sw = $('switchBtn'), can = !!(G.switchable && flags.danny && state === 'play'); sw.hidden = !can; if (can) sw.textContent = flags.playing === 'danny' ? '⇄ ASH' : '⇄ DANNY'; }
   meleeUiT -= rdt; if (meleeUiT <= 0) { meleeUiT = 0.1; const mt = state === 'play' && meleeTarget(); $('bMelee').classList.toggle('show', !!mt); $('bMelee').textContent = mt && mt.stealthy && !mt.active && flags.dark ? 'SILENT' : 'MELEE'; }
   blob.position.set(P.x, 0.03, P.z); blob.scale.setScalar(1 - Math.min(0.5, P.y * 0.5)); blob.material.opacity = 0.42 - P.y * 0.18;
-  ash.root.visible = !(VS.on && (VS.skin !== 'vs_ash' || state === 'vsdead')) && !(P.inv > 0 && !J && Math.floor(stats.t * 20) % 2 && state === 'play' && (P.inv < 0.9 || VS.on));
+  ash.root.visible = !(view === 'fps' && state !== 'cutscene' && !standoff) && !(VS.on && (VS.skin !== 'vs_ash' || state === 'vsdead')) && !(P.inv > 0 && !J && Math.floor(stats.t * 20) % 2 && state === 'play' && (P.inv < 0.9 || VS.on));
   const portrait = innerHeight > innerWidth, H = portrait ? 21 : 15.5, back = portrait ? 9 : 9.5;
   const lead = portrait ? 1.2 : 2.2, tx = P.x + Math.sin(P.aimA) * lead, tz = P.z + Math.cos(P.aimA) * lead * 0.6 + (portrait && isTouch ? 4 : 0); // upright phones: keep Ash above the thumb controls
   let cx = tx, cz = tz, ch = H;
@@ -2776,6 +2912,7 @@ function render(rdt) {
   camera.position.copy(camPos);
   if (shake > 0) { camera.position.x += (Math.random()-.5) * shake; camera.position.z += (Math.random()-.5) * shake; shake = Math.max(0, shake - rdt * 2); }
   camLook.set(camPos.x, 0.8, camPos.z - back); camera.lookAt(camLook);
+  camera.rotation.z = 0; if (view !== 'top' && !standoff && !flags.vaneLift && state !== 'cutscene') { viewCamera(rdt); }
   if (cutCam && state === 'cutscene') { camera.position.copy(cutCam.p); camera.lookAt(cutCam.t); }
   if (window.__camOverride) { const o = window.__camOverride(P); camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); } // test hook: close-up camera
   for (const l of neonLights) { const k = l.userData.kind;
@@ -2806,6 +2943,7 @@ function render(rdt) {
   if (subT > 0) { subT -= rdt; if (subT <= 0) $('subtitle').classList.remove('on'); }
   if (toastT > 0) { toastT -= rdt; if (toastT <= 0) $('toast').classList.remove('on'); }
   renderer.render(scene, camera);
+  vmUpdate(rdt || 0); if (vm.root.visible) { vm.cam.aspect = camera.aspect; vm.cam.updateProjectionMatrix(); const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(vm.scene, vm.cam); renderer.autoClear = ac; }
 }
 function frame(now) {
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -2836,7 +2974,7 @@ function theatreRun(q) { theatreQueue = q.slice(); initAudio(); if (actx && actx
 function theatreNext() {
   const t = theatreQueue && theatreQueue.shift(); if (!t) return openTheatre();
   if (t.comic) return playComic(t.comic, theatreNext);
-  buildLevel(t.m); setupLevel(true); state = 'cutscene';
+  buildLevel(t.m); setupLevel(true); state = 'cutscene'; vm.root.visible = false;
   const zoneOf = z => (D.zones || []).find(r => r[0] === z), alive = [];
   let shots, z;
   if (t.zone != null) { z = t.zone; shots = G.cutZone && G.cutZone[z]; }
@@ -2937,7 +3075,7 @@ async function vsEnter(code, cfg) {
 }
 function vsBegin(cfg) {
   VS.cfg = { m: cfg.m, kt: cfg.kt, round: cfg.round }; VS.round = cfg.round; VS.over = false;
-  buildLevel(cfg.m); vsSetupLevel(); state = 'play'; show(null); last = performance.now();
+  buildLevel(cfg.m); vsSetupLevel(); state = 'play'; show(null); last = performance.now(); setView(view, true);
   if (VS.room && VS.host && VS.match) VS.room.presence({ vs: { c: VS.code, m: cfg.m, kt: cfg.kt, n: 1, host: vsName(), s: VS.skin } }).catch(() => {});
   if (VS.room && VS.match) VS.room.presence({ playing: 1 }).catch(() => {});
   toast(VS.solo ? 'PRACTICE' : 'FIRST TO ' + cfg.kt + ' KILLS'); vsSpawn(true);
@@ -3029,7 +3167,7 @@ function vsUpdate(rdt) {
   }
   if (!VS.cfg) return;
   // my fighter's body follows Ash's logic body
-  if (VS.self) { const e = VS.self; e.x = P.x; e.z = P.z; e.face = P.yaw; e.los = P.lastShot < 0.7 || P.melee; e.m.root.position.set(P.x, P.y, P.z); e.m.root.rotation.y = P.yaw; e.hidden = false; e.m.root.visible = !(P.inv > 0 && state === 'play' && Math.floor(performance.now() / 50) % 2); }
+  if (VS.self) { const e = VS.self; e.x = P.x; e.z = P.z; e.face = P.yaw; e.los = P.lastShot < 0.7 || P.melee; e.m.root.position.set(P.x, P.y, P.z); e.m.root.rotation.y = P.yaw; e.hidden = false; e.m.root.visible = view !== 'fps' && !(P.inv > 0 && state === 'play' && Math.floor(performance.now() / 50) % 2); }
   if (state === 'vsdead' && performance.now() >= VS.deadUntil) vsSpawn(false);   // real time, so a slow or hidden tab still comes back
   // respawning pickups
   for (const p of pickups) { if (p.taken && !p.back) p.back = stats.t + 20; if (p.taken && p.back && stats.t > p.back) { p.taken = false; p.back = 0; scene.add(p.mesh); } }
@@ -3104,7 +3242,7 @@ $('vsNick').addEventListener('change', vsSaveNick);
 function start(n, full = true) {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   if (n !== MN || full) buildLevel(n);
-  setupLevel(full); state = 'play'; show(null); last = performance.now();
+  setupLevel(full); state = 'play'; show(null); last = performance.now(); setView(view, true);
   if (full && G.comicIn) playComic(G.comicIn, resumePlay);
 }
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause'); } else if (!on && state === 'paused') { state = 'play'; show(null); last = performance.now(); } }
@@ -3218,7 +3356,7 @@ function applySettings() {
 for (const [id, key] of [['volMaster', 'master'], ['volMusic', 'music'], ['volSfx', 'sfx'], ['volVoice', 'voice'], ['volAmb', 'amb'], ['ctlSize', 'cs']]) $(id).addEventListener('input', e => { SET[key] = +e.target.value; saveSettings(); applySettings(); });
 $('volVoiceRow').style.display = '';   // the Voices slider sets the guards' shouts (story narration stays off: missions/voices.js)
 $('optUnlock').addEventListener('change', e => { SET.unlockAll = e.target.checked; saveSettings(); renderMissionList(); });
-function openSettings(from) { settingsFrom = from; renderSettings(); renderFireModes(); show('settings'); }
+function openSettings(from) { settingsFrom = from; renderSettings(); renderFireModes(); renderViewSeg(); show('settings'); }
 $('setBtn').addEventListener('click', () => openSettings('title'));
 $('pauseSetBtn').addEventListener('click', () => openSettings('pause'));
 $('setDone').addEventListener('click', () => { renderMissionList(); show(settingsFrom); });
@@ -3230,6 +3368,7 @@ $('retryBtn').addEventListener('click', () => start(MN, false));
 $('restartBtn').addEventListener('click', () => { if (VS.on) return; start(MN, true); });
 $('resumeBtn').addEventListener('click', () => pause(false));
 $('pauseBtn').addEventListener('click', () => pause(true));
+$('viewBtn').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); cycleView(); });
 $('switchBtn').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); switchBrother(); });
 for (const id of ['menuBtn', 'deadMenuBtn', 'winMenuBtn']) $(id).addEventListener('click', () => { if (VS.on) { vsLeave(); return; } state = 'title'; renderMissionList(); show('title'); });
 addEventListener('blur', () => { resetSticks(); pause(true); });
@@ -3239,7 +3378,7 @@ applySettings();
 $('controlsHelp').innerHTML = isTouch
   ? '<div><b>Left thumb</b> move</div><div><b>Right thumb</b> aim</div><div><b>JUMP</b> dive and roll, still shooting</div><div><b>MELEE</b> appears up close: punch, punch, kick</div><div><b>Push into a wall</b> to take cover</div><div><b>SWAP</b> or tap a weapon</div><div><b>BULLET TIME</b> slow the room</div><div><b>DEAD-EYE</b> at full Focus</div>'
   : '<div><b>WASD</b> move</div><div><b>Mouse</b> aim · <b>Click</b> fire</div><div><b>Space</b> jump (dive + roll)</div><div><b>F / right-click</b> melee up close</div><div><b>Push into a wall</b> to take cover</div><div><b>1–4 / Q / wheel</b> weapons</div><div><b>Shift</b> bullet time</div><div><b>E</b> Dead-Eye</div>';
-$('hint').textContent = isTouch ? '' : 'WASD move · mouse aim · click fire · Space jump · F melee · 1-4 / Q weapons · Shift bullet time · E Dead-Eye · P pause';
+$('hint').textContent = isTouch ? '' : 'WASD move · mouse aim · click fire · Space jump · F melee · 1-4 / Q weapons · Shift bullet time · E Dead-Eye · T camera · P pause';
 
 // ================================================================== ASH: rigged 3D model (models/ash.glb)
 // The procedural rig stays as the invisible "logic body" (muzzle points, dive/roll pivot); the skinned model rides on it.
@@ -3520,7 +3659,7 @@ function boot() {
   loadAshModel(); loadEnemyModels(); loadStoryModels();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
-window.__game = { BARK, surfaceAt, footstep, bark, get stickL() { return stickL; },  VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { get view() { return view; }, setView, look, BARK, surfaceAt, footstep, bark, get stickL() { return stickL; },  VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
