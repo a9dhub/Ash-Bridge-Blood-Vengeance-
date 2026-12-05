@@ -13,4 +13,21 @@ A 3D top-down noir shooter.
 - **Mission 7 layout:** [`levels/mission-07/`](levels/mission-07/MISSION_07.md) is the finale: brother switching, Accounts Payable, Danny's vault, the hostage, and the quick-draw duel with Vane.
 
 ## Play it
-[`game/play.html`](game/README.md) is a mission-select screen with **all 7 missions playable**, from the house to The End on phone (touch twin-stick) and desktop (keyboard and mouse). It has the full 4-weapon arsenal with enemy drops, Bullet Time, Dead-Eye, and the Kane, Brutus, Silas, Hollow Twins, Marlowe and gunship boss fights, plus blackout stealth in Mission 6.
+[`game/play.html`](game/play.html) is the whole game, on phone (touch twin-stick) and desktop (keyboard and mouse).
+
+- **Story mode:** all 7 missions, from the house to The End. It has the 4-weapon arsenal with enemy drops, Bullet Time, Dead-Eye, cover, diving and melee, and the Kane, Brutus, Silas, Hollow Twins, Marlowe, gunship and Vane boss fights. There's blackout stealth in Mission 6 and brother switching in Missions 6 and 7.
+- **Cutscenes:** in-engine scenes with the 3D models, and picture-comic story panels (`game/cutscenes/`). **Cutscenes** on the title screen plays any of them, or the whole story.
+- **VS Mode:** online battles between friends on any level, with 10 fighters to choose from. Online play works when the game runs as a claude.ai artifact (it uses the page's `room` capability), for people added in its Share menu. Anywhere else, **Practise alone** still works.
+- **Camera:** top-down, behind Ash (third person), or first person with his hands and guns. Switch with **CAM** or the **T** key.
+- **Audio:** music that reacts to fights, footsteps for each floor type, positional gunfire, and guard shouts (`game/voices/barks/`, made with `tools/make-barks.py`).
+
+### Run it yourself
+The game loads its models and images with `fetch`, so it needs a web server rather than opening the file directly:
+
+```sh
+cd game
+python3 -m http.server 8000
+# then open http://localhost:8000/play.html
+```
+
+Three.js is loaded from the jsDelivr CDN, so you need an internet connection. The character models are in `game/models/` (each as a `.glb` and a base64 `.json` copy).
