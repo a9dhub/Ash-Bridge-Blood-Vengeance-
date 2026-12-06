@@ -513,6 +513,133 @@ function wallMat(c) {   // walls: plaster in houses and offices, brick for the d
   return (WALLMAT[c] = new THREE.MeshLambertMaterial({ color: col, map: propTex(kind) }));
 }
 const texMat = (kind, color, rx = 1, ry = 1) => { const t = propTex(kind).clone(); t.needsUpdate = true; t.repeat.set(rx, ry); return new THREE.MeshLambertMaterial({ map: t, color }); };
+// ================================================================== PROP KIT: furniture and props modelled in Blender (models/kit.glb, made by tools/blender-kit.py)
+// Each prop keeps its plain collider box (cover, nav and bullets are unchanged); the box hides and the model is fitted inside it.
+// NOM: the size each model was built at [width x, height y, depth z] (y = the height that matches the prop's box). Front faces +z.
+const KIT = { nodes: {}, targets: [], loaded: false, mats: {} };
+const KIT_NOM = { desk: [1.6, 0.75, 0.8], filing_cabinet: [0.5, 1.35, 0.65], bookshelf: [1.2, 2.0, 0.4], sofa: [2.3, 0.8, 0.88], armchair: [0.98, 0.8, 0.88], coffee_table: [1.2, 0.45, 0.6],
+  card_table: [2.2, 0.8, 1.4], money_table: [2.2, 0.8, 1.4], counter: [0.6, 0.95, 0.66], fridge: [0.8, 1.9, 0.7], stove: [0.75, 0.95, 0.65], bed: [1.04, 0.5, 2.0], crate: [1, 1, 1],
+  drum: [0.6, 0.9, 0.6], dumpster: [2.1, 1.4, 1.5], pillar: [0.8, 2.9, 0.8], sedan: [4.4, 1.36, 1.78], van: [5.0, 2.12, 2.0], office_chair: [0.6, 1.0, 0.6], bar_stool: [0.4, 0.75, 0.4], plant: [0.5, 0.8, 0.5], bin: [0.36, 0.4, 0.36] };
+const KIT_RULES = [   // [prop name, model, how it fills the box, options]
+  [/^(desk|office desk|bookkeeper's desk|observation desk)/i, 'desk', 'fit', { decor: 'chair' }],
+  [/filing/i, 'filing_cabinet', 'tile'], [/bookshelf|ledger shelves/i, 'bookshelf', 'tile'],
+  [/^(sofa|couch|lounge sofa)/i, 'sofa', 'fit', { decor: 'plant' }], [/armchair/i, 'armchair', 'fit'], [/coffee table|low table/i, 'coffee_table', 'fit'],
+  [/card table/i, 'card_table', 'fit'], [/money table/i, 'money_table', 'fit'], [/bar counter|^bar$/i, null, 'keep', { decor: 'stools' }],
+  [/kitchen counter|island|prep counter/i, 'counter', 'tile'], [/fridge/i, 'fridge', 'fit'], [/stove|gas range/i, 'stove', 'tile'], [/\bbed\b|mattress/i, 'bed', 'fit', { longZ: true }],
+  [/crate/i, 'crate', 'grid'], [/drum|barrel|keg/i, 'drum', 'grid'], [/dumpster/i, 'dumpster', 'fit'], [/^(pillar|marble pillar)$/i, 'pillar', 'fit'],
+  [/\bvan\b/i, 'van', 'fit'], [/\bcar\b|sedan|getaway|hulk/i, 'sedan', 'fit', { not: /card|cargo|car 9|boxcar|on lift|paint booth/i }],
+];
+function kitRule(name) { if (/explosive/i.test(name)) return null; return KIT_RULES.find(r => r[0].test(name) && !(r[3] && r[3].not && r[3].not.test(name))) || null; }
+function loadKit() {
+  fetchGLB('kit', g => {
+    for (const r of g.scene.children) { r.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); KIT.nodes[r.name] = r; }
+    KIT.loaded = true; for (const t of KIT.targets) kitApply(t); if (level && D) buildRoomDecor(); console.info('Prop kit ready:', Object.keys(KIT.nodes).length, 'models');
+  }, e => console.warn('Prop kit not loaded', e));
+}
+function kitMat(m, c) {   // materials named *_tint take the prop's colour (lifted a little: the textures are mid-grey)
+  const key = m.name + ':' + c; if (KIT.mats[key]) return KIT.mats[key];
+  const n = m.clone(); n.color = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.12).multiplyScalar(1.35); return (KIT.mats[key] = n);
+}
+function kitPiece(key, c) {   // a copy of a model scaled to its nominal size = 1
+  const src = KIT.nodes[key]; if (!src) return null; const o = src.clone(true);
+  if (c !== undefined) o.traverse(k => { if (k.isMesh && /_tint$/.test(k.material.name)) k.material = kitMat(k.material, c); });
+  return o;
+}
+function roomCentre(x, z) {
+  let best = null, ba = 1e9; for (const [n, x1, z1, x2, z2] of D.floors) if (x > x1 && x < x2 && z > z1 && z < z2) { const a = (x2 - x1) * (z2 - z1); if (a < ba) { ba = a; best = [(x1 + x2) / 2, (z1 + z2) / 2]; } }
+  return best || [0, 0];
+}
+// place a scaled, turned copy inside prop box m: (lx, lz) = offset along the prop's long and short axes
+function kitPlace(m, key, c, sx, sy, sz, rotY, ox, oz, h) {
+  const o = kitPiece(key, c); if (!o) return null; const N = KIT_NOM[key], g = new THREE.Group();
+  o.scale.set(sx / N[0], sy / N[1], sz / N[2]); g.add(o); g.rotation.y = rotY; g.position.set(ox, -h / 2, oz); m.add(g); return g;
+}
+function kitApply(t) {
+  const rule = kitRule(t.name); if (!rule || !KIT.loaded || t.done) return false; const [, key, mode, opt = {}] = rule; t.done = true;
+  const { m, w, d, h, c } = t, x = m.position.x, z = m.position.z, alongZ = d > w, L = alongZ ? d : w, S = alongZ ? w : d;
+  const [rcx, rcz] = roomCentre(x, z);
+  // the model's long axis lies along x; turn it onto the prop's long axis, then face its front (+z) into the room
+  let rot = (alongZ !== !!opt.longZ) ? Math.PI / 2 : 0; const fx = Math.sin(rot), fz = Math.cos(rot);
+  if ((rcx - x) * fx + (rcz - z) * fz < 0) rot += Math.PI;
+  if (key) {
+    for (const ch of [...m.children]) m.remove(ch); m.material = hideMat;
+    const ax = (o) => alongZ ? [0, o] : [o, 0];   // an offset along the long axis
+    if (mode === 'fit') { const lw = opt.longZ ? S : L, ld = opt.longZ ? L : S; kitPlace(m, key, c, lw, h, ld, rot, 0, 0, h); }
+    else if (mode === 'tile') { const N = KIT_NOM[key], n = Math.max(1, Math.round(L / N[0])), seg = L / n;
+      for (let i = 0; i < n; i++) { const [ox, oz] = ax((i + 0.5) * seg - L / 2); kitPlace(m, key, c, seg, h, S, rot, ox, oz, h); } }
+    else if (mode === 'grid') { const k = Math.max(1, Math.round(Math.min(w, d) / (key === 'drum' ? 0.7 : 1.1))), kx = Math.max(1, Math.round(w / (w / k))), cw = w / k, cd = d / k;
+      for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) {
+        const hh = key === 'crate' ? h * ((i + j) % 2 ? 0.62 : 1) : h, f = key === 'drum' ? 0.88 : 0.97;
+        const gg = kitPlace(m, key, c, cw * f, hh, cd * f, (Math.random() - .5) * (key === 'drum' ? 3 : 0.12), -w / 2 + cw * (i + .5), -d / 2 + cd * (j + .5), h); }
+      if (key === 'crate' && h > 1.2) kitPlace(m, key, c, cw * 0.88, h * 0.5, cd * 0.88, 0.2, -w / 2 + cw / 2, -d / 2 + cd / 2, -h * 1.5 + h * 0.0 - 0).position.y = h / 2; }
+  }
+  // loose things that physics can push around (not in VS: every player has to see the same room)
+  if (!VS.on && opt.decor) {
+    const bx = Math.sin(rot), bz = Math.cos(rot);   // front direction
+    if (opt.decor === 'chair') addLoose('office_chair', x - bx * (S / 2 + 0.38), z - bz * (S / 2 + 0.38), rot, 0x1c1c22);
+    if (opt.decor === 'plant' && Math.random() < 0.6) { const sd = Math.random() < .5 ? -1 : 1, lx = alongZ ? 0 : sd * (L / 2 + 0.35), lz = alongZ ? sd * (L / 2 + 0.35) : 0; addLoose('plant', x + lx, z + lz, Math.random() * 6); }
+    if (opt.decor === 'stools') for (let p = -L / 2 + 0.6; p < L / 2 - 0.3; p += 1.15) { const lx = alongZ ? 0 : p, lz = alongZ ? p : 0; addLoose('bar_stool', x + lx + bx * (S / 2 + 0.35), z + lz + bz * (S / 2 + 0.35), Math.random() * 6, 0x6a1a1a); }
+  }
+  if (!VS.on && key === 'desk' && Math.random() < 0.5) { const sd = Math.random() < .5 ? -1 : 1; addLoose('bin', x + (alongZ ? 0 : sd * (L / 2 + 0.25)), z + (alongZ ? sd * (L / 2 + 0.25) : 0), 0); }
+  return !!key;
+}
+// ---------- ROOMS AT EYE LEVEL: door frames, paintings, wall lamps, ceilings and their lights (hidden in the top-down view)
+let eyeDecor = null;
+const indoorAt = (x, z) => D.floors.some(([n, x1, z1, x2, z2]) => !/water/i.test(n) && !OUTDOOR.test(n) && x > x1 && x < x2 && z > z1 && z < z2);
+function buildRoomDecor() {
+  if (eyeDecor) { level.remove(eyeDecor); } eyeDecor = new THREE.Group(); level.add(eyeDecor); const H = TALL_WALL;
+  const put = (key, x, y, z, rot, sx = 1, sy = 1, sz = 1) => { const o = kitPiece(key); if (!o) return; o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.rotation.y = rot; o.traverse(k => { if (k.isMesh) k.castShadow = false; }); eyeDecor.add(o); };
+  // ceilings over indoor rooms, with flush lights every few metres
+  const ceilMat = new THREE.MeshLambertMaterial({ color: 0x2c2729, map: propTex('plaster'), side: THREE.DoubleSide });
+  for (const [n, x1, z1, x2, z2] of D.floors) { if (/water/i.test(n) || OUTDOOR.test(n)) continue; const w = x2 - x1, d = z2 - z1;
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(w, d), ceilMat); c.rotation.x = Math.PI / 2; c.position.set((x1 + x2) / 2, H - 0.01, (z1 + z2) / 2); eyeDecor.add(c);
+    if (KIT.loaded) { const nx = Math.max(1, Math.round(w / 5)), nz = Math.max(1, Math.round(d / 5)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) put('ceiling_lamp', x1 + w * (i + .5) / nx, H, z1 + d * (j + .5) / nz, 0); } }
+  if (!KIT.loaded) return;
+  let k = 0;
+  for (const [x1, z1, x2, z2, gaps, wc, glass] of D.walls) { if (glass) continue; const horiz = z1 === z2, a0 = horiz ? x1 : z1, a1 = horiz ? x2 : z2;
+    // a frame round every doorway
+    for (const [g0, g1] of gaps) { const gw = g1 - g0; if (gw < 0.7 || gw > 3.2) continue; const mid = (g0 + g1) / 2; put('door_frame', horiz ? mid : x1, 0, horiz ? z1 : mid, horiz ? 0 : Math.PI / 2, gw, 1, 1); }
+    // paintings and lamps on the long stretches of wall, on the indoor side
+    const cuts = [a0, ...gaps.flat(), a1];
+    for (let i = 0; i < cuts.length; i += 2) { const s0 = cuts[i], s1 = cuts[i + 1], len = s1 - s0; if (len < 2.6) continue; const mid = (s0 + s1) / 2;
+      for (const side of [-1, 1]) { const off = WT / 2 + 0.01, px = horiz ? mid : x1 + side * 0.6, pz = horiz ? z1 + side * 0.6 : mid; if (!indoorAt(px, pz)) continue;
+        if (colliders.some(c => c.name && c.prop && !c.off && (c.h || 0) > 1.3 && px > c.x1 - 0.6 && px < c.x2 + 0.6 && pz > c.z1 - 0.6 && pz < c.z2 + 0.6)) continue;   // a tall cabinet is against the wall here
+        const rot = horiz ? (side > 0 ? 0 : Math.PI) : (side > 0 ? Math.PI / 2 : -Math.PI / 2), wx = horiz ? mid : x1 + side * off, wz = horiz ? z1 + side * off : mid;
+        if ((k++ % 3) !== 2) put(k % 2 ? 'picture_a' : 'picture_b', wx, 1.7, wz, rot);
+        if (len > 4.5) for (const o of [-1, 1]) { const ox = horiz ? mid + o * 1.25 : wx, oz = horiz ? wz : mid + o * 1.25; put('sconce', ox, 2.05, oz, rot); } } }
+  }
+  eyeDecor.visible = view !== 'top' && state !== 'cutscene';
+}
+function kitTarget(m, name, w, d, h, c) { if (!kitRule(name)) return false; const t = { m, name, w, d, h, c }; KIT.targets.push(t); return kitApply(t); }
+// ---------- LOOSE PROPS: chairs, stools, bins and plants slide when you walk into them, jump when shot, and fall over
+let loose = [];
+const LOOSE_R = { office_chair: 0.32, bar_stool: 0.22, bin: 0.18, plant: 0.22 };
+function addLoose(key, x, z, yaw, c) {
+  if (!KIT.nodes[key] || !inWalk(x, z) || pointHit(x, z)) return; const o = kitPiece(key, c); const g = new THREE.Group(); g.add(o); level.add(g);
+  const L = { g, key, x, z, vx: 0, vz: 0, yaw, spin: 0, r: LOOSE_R[key] || 0.25, tilt: 0, tiltTo: 0, fallA: 0, knockT: 0 }; loose.push(L); looseSync(L);
+}
+function looseSync(o) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-Math.cos(o.fallA), 0, Math.sin(o.fallA)), o.tilt); o.g.quaternion.copy(q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.yaw))); o.g.position.set(o.x, 0, o.z); }
+function looseKick(o, ix, iz, hard) {
+  o.vx += ix; o.vz += iz; o.spin += (Math.random() - .5) * Math.hypot(ix, iz) * 1.5;
+  const f = Math.hypot(ix, iz); if (f > (o.key === 'office_chair' ? 5 : 3) || hard) { if (!o.tiltTo) { o.tiltTo = Math.PI / 2 * 0.94; o.fallA = Math.atan2(ix, iz); } }
+  if (f > 1.5 && stats && stats.t - o.knockT > 0.25) { o.knockT = stats.t; sfxImpact(o.x, o.z, o.key !== 'plant'); }
+}
+function updateLoose(dt) {
+  if (!loose.length) return; const pushers = [{ x: P.x, z: P.z, r: P.r, vx: P.vx, vz: P.vz }];
+  for (const e of enemies) if (e.alive && !e.hidden && !e.flying && Math.hypot(e.x - P.x, e.z - P.z) < 25) pushers.push({ x: e.x, z: e.z, r: e.r, vx: (e.x - (e._px ?? e.x)) / Math.max(dt, 1e-3), vz: (e.z - (e._pz ?? e.z)) / Math.max(dt, 1e-3) });
+  for (const o of loose) {
+    for (const a of pushers) { const dx = o.x - a.x, dz = o.z - a.z, dd = Math.hypot(dx, dz), min = o.r + a.r;
+      if (dd < min && dd > 1e-4) { const nx = dx / dd, nz = dz / dd; o.x += nx * (min - dd); o.z += nz * (min - dd); const sp = Math.max(0, a.vx * nx + a.vz * nz); if (sp > 0.3) looseKick(o, nx * sp * 0.9, nz * sp * 0.9); } }
+    for (const b of loose) if (b !== o) { const dx = o.x - b.x, dz = o.z - b.z, dd = Math.hypot(dx, dz), min = o.r + b.r; if (dd < min && dd > 1e-4) { o.x += dx / dd * (min - dd) * 0.5; o.z += dz / dd * (min - dd) * 0.5; } }
+    const px = o.x, pz = o.z; o.x += o.vx * dt; o.z += o.vz * dt; o.yaw += o.spin * dt; circleResolve(o, o.r);
+    const cx = o.x - (px + o.vx * dt), cz = o.z - (pz + o.vz * dt), cl = Math.hypot(cx, cz);
+    if (cl > 1e-4) { const nx = cx / cl, nz = cz / cl, vn = o.vx * nx + o.vz * nz; if (vn < 0) { o.vx -= 1.5 * vn * nx; o.vz -= 1.5 * vn * nz; } }   // bounce off walls
+    const fr = Math.exp(-(o.tilt > 0.5 ? 4.5 : 2.6) * dt); o.vx *= fr; o.vz *= fr; o.spin *= Math.exp(-3.5 * dt);
+    if (o.tiltTo && o.tilt < o.tiltTo) o.tilt = Math.min(o.tiltTo, o.tilt + dt * 5);
+    looseSync(o);
+  }
+  for (const e of enemies) { e._px = e.x; e._pz = e.z; }
+}
 // Dress a prop: the collider stays the plain box; the box becomes invisible and detailed parts hang off it (so hiding / moving the prop still works).
 function dressProp(m, name, w, d, h, c) {
   const add = (geo, mat, x, y, z, ry = 0) => { const k = new THREE.Mesh(geo, typeof mat === 'number' ? lam(mat) : mat); k.position.set(x, y, z); k.rotation.y = ry; k.castShadow = k.receiveShadow = true; m.add(k); return k; };
@@ -521,6 +648,7 @@ function dressProp(m, name, w, d, h, c) {
   const lo = -h / 2, n = name.toLowerCase(), long = d >= w, L = long ? d : w, S = long ? w : d;
   const dark = new THREE.Color(c).multiplyScalar(0.55).getHex(), light = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.18).getHex();
   if (/explosive|fuse|vault door|signal levers|bollard/.test(n) && !/drum|forklift|car|range|stove/.test(n)) return;
+  if (kitTarget(m, name, w, d, h, c)) return;   // a Blender model fits this prop
   // ---- shaped props (the collider box hides; parts hang off it)
   const MS = (col, metal = 0.5, rough = 0.45, map = null) => new THREE.MeshStandardMaterial({ color: col, metalness: metal, roughness: rough, map });
   const TX = (kind, col, rx = 1, ry = 1) => texMat(kind, col, rx, ry);
@@ -760,7 +888,7 @@ function buildLevel(n) {
   neonLights.forEach(l => scene.remove(l));
   MN = n; D = MISSIONS[n]; G = D.game || {};
   level = new THREE.Group(); scene.add(level);
-  colliders = []; explosives = []; walkRects = []; propsByName = {}; wallMeshes = []; wallCaps = [];
+  colliders = []; explosives = []; walkRects = []; propsByName = {}; wallMeshes = []; wallCaps = []; KIT.targets = []; loose = [];
   for (const [name,x1,z1,x2,z2,c] of D.floors) {
     box(x2-x1, 0.1, z2-z1, /water/i.test(name) ? new THREE.MeshLambertMaterial({ color: c, emissive: 0x020812 }) : floorMat(name, c, x2-x1, z2-z1), (x1+x2)/2, -0.05, (z1+z2)/2, level, false);
     if (!/water/i.test(name)) walkRects.push([x1,z1,x2,z2]);
@@ -811,7 +939,7 @@ function buildLevel(n) {
       const col = { x1: 0, x2: 0, z1: T.z - T.width / 2, z2: T.z + T.width / 2, h: T.h, prop: mesh, name: 'Freight car', train: true, len, off: true };
       colliders.push(col); train.cars.push(col); });
     train.len = T.cars.reduce((a, l) => a + l, 0) + T.gap * (T.cars.length - 1); }
-  nav = createNav(); applyWallHeight();
+  nav = createNav(); eyeDecor = null; buildRoomDecor(); applyWallHeight();
 }
 const solid = c => !(c.explosive && !c.alive) && !c.off;
 function inWalk(x, z) { for (const r of walkRects) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return true; return false; }
@@ -1547,6 +1675,7 @@ function meleeTarget() {
   return best;
 }
 function melee() {
+  for (const o of loose) { const dx = o.x - P.x, dz = o.z - P.z, dd = Math.hypot(dx, dz); if (dd < o.r + 0.9 && dd > 0.01) { looseKick(o, dx / dd * 6, dz / dd * 6, true); } }
   if (P.melee || P.jump || deadEye || standoff) return;
   const t = meleeTarget(); if (!t) return;
   const idx = P.comboT > 0 ? (P.comboIdx + 1) % 3 : 0; P.comboIdx = idx;
@@ -1636,6 +1765,7 @@ function applyWallHeight() {   // cutaway walls from above; full-height rooms wh
   const H = view === 'top' || state === 'cutscene' ? WALL_H : TALL_WALL;
   for (const w of wallMeshes) { if (Math.abs(w.m.geometry.parameters.height - H) < 0.01) continue; w.m.geometry.dispose(); w.m.geometry = worldUV(new THREE.BoxGeometry(w.W, H, w.D), w.W, H, w.D, 1.6); w.m.position.y = H / 2; }
   for (const c of wallCaps) c.position.y = H + 0.035;
+  if (eyeDecor) eyeDecor.visible = H === TALL_WALL;
 }
 function setView(v, quiet) {
   if (!VIEWS.some(x => x[0] === v)) return; view = v; try { localStorage.setItem('ab_view', v); } catch (e) {}
@@ -1869,6 +1999,7 @@ function explode(c) {
   spark(x, 1, z, 0xff9a30, 40, 10); spark(x, 1, z, 0x333333, 20, 6);
   for (const e of enemies) if (e.alive && !e.hidden && Math.hypot(e.x-x, e.z-z) < 3.8) damageEnemy(e, e.kind ? 120 : 160, !!e.kind);
   for (const o of colliders) if (o.smash && !o.off && Math.hypot((o.x1 + o.x2) / 2 - x, (o.z1 + o.z2) / 2 - z) < 4.2) smash(o);
+  for (const o of loose) { const dx = o.x - x, dz = o.z - z, dd = Math.hypot(dx, dz); if (dd < 6 && dd > 0.01) looseKick(o, dx / dd * 14 * (1 - dd / 6), dz / dd * 14 * (1 - dd / 6), dd < 4); }
   spawnDebris(x, 0.8, z, 0x2a2420, 12, 0.25, 1.2);
   if (Math.hypot(P.x-x, P.z-z) < 3.8) hurtPlayer(35);
   for (const o of explosives) if (o.alive && Math.hypot((o.x1+o.x2)/2 - x, (o.z1+o.z2)/2 - z) < 3) after(0.25, () => explode(o)); // chain reaction
@@ -2728,7 +2859,7 @@ function step(rdt) {
     if (cp.t <= 0) { cranePending.splice(i, 1); dropContainer(cp); } }
   flood -= rdt; if (flood <= 0) { flood = 0.25; nav.flood(P.x, P.z); }
   for (const e of enemies) if (!e.remote) updateEnemy(e, wdt);
-  updateBarks(rdt);
+  updateBarks(rdt); updateLoose(wdt);
   // footsteps: Ash every stride, enemies nearby (and VS players) by how far they've walked
   { const sp = Math.hypot(P.vx, P.vz); if (P.jump) { if (P.jump.landed && !P.jump.stepped) { P.jump.stepped = true; footstep(P.x, P.z, 0.9, true); } }
     else if (sp > 0.6) { P.stepAcc = (P.stepAcc || 0) + sp * rdt; const stride = sp > 4.6 ? 1.15 : 0.8; if (P.stepAcc > stride) { P.stepAcc = 0; footstep(P.x, P.z, 0.45 + Math.min(0.4, sp / 16)); } } }
@@ -2758,6 +2889,7 @@ function step(rdt) {
         else { if (hidden()) spark(P.x, 1.5, P.z, 0x8fd0ff, 3, 2); hurtPlayer(hidden() ? b.dmg * 0.3 : b.dmg); }
         break;
       }
+      for (const o of loose) if (Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.05 && !(b.looseHit && b.looseHit.has(o))) { const l = Math.hypot(b.vx, b.vz) || 1, f = 1.2 + b.dmg * 0.18; looseKick(o, b.vx / l * f, b.vz / l * f, b.dmg > 20); (b.looseHit = b.looseHit || new Set()).add(o); spark(b.x, 0.7, b.z, 0xa88060, 2, 2); }
       const c = pointHit(b.x, b.z, b.ignore, b.from === 'p');
       if (c) { b.alive = false; spark(b.x, 1.4, b.z, c.glass ? 0x6fd0ff : 0xffb050, 3, 3); if (Math.random() < (b.from === 'p' ? 0.35 : 0.5)) sfxImpact(b.x, b.z, !c.smash); if (!c.glass && Math.random() < 0.35) puff(b.x, 1.3, b.z, 0x8a8478, 0.3);
         if (c.explosive && b.from === 'p') { c.hp -= b.dmg; if (c.hp <= 0) explode(c); }
@@ -3656,10 +3788,10 @@ function boot() {
   P.x = 0; P.z = 0; camPos.set(0, 22, 8);
   renderMissionList(); show('title');
   requestAnimationFrame(frame);
-  loadAshModel(); loadEnemyModels(); loadStoryModels();
+  loadAshModel(); loadEnemyModels(); loadStoryModels(); loadKit();
   fetchGLB('danny', g => { try { setupBrotherGLB(dannyModel, g, { scale: 1.2, pistol: true, die: 'Shot_and_Blown_Back', name: 'Danny' }); } catch (e) { console.warn('Danny model setup failed', e); } }, e => console.warn('Danny model not loaded', e));
 }
-window.__game = { get view() { return view; }, setView, look, BARK, surfaceAt, footstep, bark, get stickL() { return stickL; },  VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
+window.__game = { KIT, get eyeDecor() { return eyeDecor; }, indoorAt: (x, z) => indoorAt(x, z), get loose() { return loose; }, get view() { return view; }, setView, look, BARK, surfaceAt, footstep, bark, get stickL() { return stickL; },  VS, vsOpen: () => vsOpen(),  VO, voiceId, say,  theatreRun: (q) => theatreRun(q), get theatreQueue() { return theatreQueue; }, get cut() { return cut; }, playComic: (id) => playComic(id, resumePlay), closeup: (x, y, z, tx, ty, tz) => { const c = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); c.position.set(x, y, z); c.lookAt(tx, ty, tz); renderer.render(scene, c); }, get ashGLB() { return ashGLB; }, testShot: (a, n = 1) => { for (let i = 0; i < n; i++) spawnBullet(P.x + Math.sin(a) * 0.6, P.z + Math.cos(a) * 0.6, a, 44, 13, 'p', { life: 1.6 }); }, get colliders() { return colliders; }, switchBrother: () => switchBrother(), get standoff() { return standoff; }, resolveStandoff: () => resolveStandoff(), get playing() { return flags.playing; }, get flags() { return flags; }, jump: () => jump(), toggleBT: () => toggleBT(), get fireMode() { return fireMode; }, P, get enemies() { return enemies; }, get state() { return state; }, get pickups() { return pickups; }, get car() { return car; }, start, startDeadEye, equip, endMission, get MN() { return MN; }, get endKind() { return endKind; } };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot();
 })();
 </script>
