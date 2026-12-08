@@ -117,16 +117,65 @@ export class UI {
     });
   }
   codexPanel() {
-    const cats = [...new Set(CODEX.map(c => c.cat))];
+    const order = ['Nations of the Game', ...new Set(CODEX.map(c => c.cat))];
+    const cats = [...new Set(order)];
+    const nQ = CODEX.reduce((n, c) => n + (c.quiz?.length || 0), 0);
     const p = this.openPanel('Historical Codex', `
-      <p class="muted">Entries marked <span class="tag history">History</span> summarise documented history. Entries marked <span class="tag fiction">Game fiction</span> describe the invented world of ${GAME_TITLE}.</p>
+      <p class="muted">Entries marked <span class="tag history">History</span> summarise documented history. Entries marked <span class="tag fiction">Game fiction</span> describe the invented world of ${GAME_TITLE}. Answer quiz questions to earn Royal Gems.</p>
       <div class="codex">
-        <div class="codex-list">${cats.map(c => `<h4>${c}</h4>${CODEX.filter(x => x.cat === c).map(x => `<button class="codex-item" data-c="${x.id}"><span class="tag ${x.tag}">${x.tag === 'history' ? 'History' : 'Fiction'}</span>${x.title}</button>`).join('')}`).join('')}</div>
+        <div class="codex-list"><button class="btn gold qbig" data-quiz="mix">Quiz challenge · 5 questions</button><small class="muted" id="qProgress"></small>${cats.map(c => `<h4>${c}</h4>${CODEX.filter(x => x.cat === c).map(x => `<button class="codex-item" data-c="${x.id}"><span class="tag ${x.tag}">${x.tag === 'history' ? 'History' : 'Fiction'}</span>${x.title}${x.quiz ? '<span class="qmark" title="Has a quiz">?</span>' : ''}</button>`).join('')}`).join('')}</div>
         <div class="codex-body" id="codexBody"></div>
       </div>`, { wide: true });
-    const show = id => { const c = CODEX.find(x => x.id === id); $('#codexBody', p).innerHTML = `<h3>${c.title}</h3><span class="tag ${c.tag}">${c.tag === 'history' ? 'Documented history' : 'Game fiction'}</span><p>${c.text}</p>`; if (this.game?.state) this.game.state.codexSeen[id] = true; p.querySelectorAll('.codex-item').forEach(b => b.classList.toggle('sel', b.dataset.c === id)); };
-    p.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { this.click(); show(b.dataset.c); } });
-    show(CODEX[0].id);
+    const st = this.game?.state, canReward = st && st.slot >= 0;
+    if (st) st.quizDone ||= {};
+    const progress = () => { const done = st ? Object.keys(st.quizDone).length : 0; $('#qProgress', p).textContent = `${done} of ${nQ} questions answered correctly`; };
+    const shuffle = a => { const r = [...a]; for (let k = r.length - 1; k > 0; k--) { const m = Math.floor(Math.random() * (k + 1)); [r[k], r[m]] = [r[m], r[k]]; } return r; };
+    const qHTML = (entryId, qi, q) => `<div class="qq" data-qid="${entryId}:${qi}" data-c="${q.c}"><b>${q.q}</b><div class="qopts">${shuffle(q.a.map((t, k) => ({ t, k }))).map(o => `<button class="qopt" data-k="${o.k}">${o.t}</button>`).join('')}</div><div class="qfb"></div></div>`;
+    const show = id => {
+      const c = CODEX.find(x => x.id === id);
+      $('#codexBody', p).innerHTML = `<h3>${c.title}</h3><span class="tag ${c.tag}">${c.tag === 'history' ? 'Documented history' : 'Game fiction'}</span><p>${c.text}</p>
+        ${c.facts ? `<h4 class="dyk">Did you know?</h4><ul class="facts">${c.facts.map(f => `<li>${f}</li>`).join('')}</ul>` : ''}
+        ${c.quiz ? `<h4 class="dyk">Quick quiz</h4>${c.quiz.map((q, qi) => qHTML(c.id, qi, q)).join('')}` : ''}`;
+      if (st) st.codexSeen[id] = true;
+      p.querySelectorAll('.codex-item').forEach(b => b.classList.toggle('sel', b.dataset.c === id));
+    };
+    const challenge = () => {
+      const all = []; for (const c of CODEX) (c.quiz || []).forEach((q, qi) => all.push({ c, q, qi }));
+      const picks = shuffle(all).slice(0, 5); let n = 0, score = 0;
+      const step = () => {
+        const body = $('#codexBody', p);
+        if (n >= picks.length) {
+          body.innerHTML = `<h3>Quiz challenge</h3><p class="qscore">${score} / ${picks.length}</p><p>${score === picks.length ? 'Perfect! A true keeper of history.' : score >= 3 ? 'Well done! Read the Codex to learn the rest.' : 'Keep exploring the Codex and try again.'}</p><div class="actions"><button class="btn gold" data-quiz="mix">Play again</button></div>`;
+          return;
+        }
+        const { c, q, qi } = picks[n];
+        body.innerHTML = `<h3>Quiz challenge</h3><small class="muted">Question ${n + 1} of ${picks.length} · from “${c.title}”</small>${qHTML(c.id, qi, q)}<div class="actions"><button class="btn" data-next="1" style="display:none">Next question ▶</button></div>`;
+      };
+      p.onQuizAnswer = ok => { if (ok) score++; $('[data-next]', p).style.display = ''; };
+      p.onQuizNext = () => { n++; step(); };
+      step();
+      p.querySelectorAll('.codex-item').forEach(b => b.classList.remove('sel'));
+    };
+    p.addEventListener('click', e => {
+      const o = e.target.closest('.qopt');
+      if (o) {
+        const qq = o.closest('.qq'); if (qq.dataset.done) return;
+        qq.dataset.done = '1';
+        const ok = +o.dataset.k === +qq.dataset.c;
+        qq.querySelectorAll('.qopt').forEach(b => { if (+b.dataset.k === +qq.dataset.c) b.classList.add('right'); else if (b === o) b.classList.add('wrong'); b.disabled = true; });
+        let fb = ok ? 'Correct!' : 'Not quite: the right answer is highlighted.';
+        if (ok && st && !st.quizDone[qq.dataset.qid]) { st.quizDone[qq.dataset.qid] = true; if (canReward) { this.game.gain('gems', 2); fb += ' +2 Royal Gems'; } progress(); }
+        qq.querySelector('.qfb').textContent = fb; qq.querySelector('.qfb').className = 'qfb ' + (ok ? 'good' : 'warn');
+        this.game?.sfx?.(ok ? 'collect' : 'error');
+        p.onQuizAnswer?.(ok);
+        return;
+      }
+      if (e.target.closest('[data-next]')) { this.click(); p.onQuizNext?.(); return; }
+      if (e.target.closest('[data-quiz]')) { this.click(); challenge(); return; }
+      const b = e.target.closest('[data-c]'); if (b && b.classList.contains('codex-item')) { this.click(); p.onQuizAnswer = null; show(b.dataset.c); }
+    });
+    progress();
+    show('n_zimbabwe');
   }
   creditsPanel() {
     this.openPanel('Credits', `<div class="credits"><h3>${GAME_TITLE}</h3><p>${TAGLINE}</p>

@@ -218,7 +218,7 @@ button { font-family: inherit; cursor: pointer; }
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   .resources .rbar { width: 120px; } .res .ico { width: 28px; height: 28px; } .rbar b { font-size: 14px; }
-  .resources .res[data-r="ancestral"], .resources .res[data-r="stone"] { display: none; }
+  .resources { gap: 3px; } .rbar small { display: none; } .rbar b { padding-top: 2px; line-height: 18px; } .rbar b em { display: none; } .res.gems .rbar { width: 120px; }
   .topcenter { top: auto; bottom: 168px; } .xpbar { width: 120px; } .clan { font-size: 15px; } .emblem-badge { width: 46px; height: 46px; }
   .bigbtn { width: 104px; height: 100px; font-size: 15px; } .bigbtn .ico { width: 50px; height: 50px; }
   .sbtn { width: 62px; min-height: 56px; font-size: 9px; } .sbtn .ico { width: 26px; height: 26px; } .side.right .sbtn.small { width: 62px; }
@@ -250,3 +250,34 @@ button { font-family: inherit; cursor: pointer; }
 .bcmd small { font-size: 11px; color: #e8d2a0; line-height: 1.3; }
 .btn.confirming { background: linear-gradient(180deg, #ff7a5a, #b8281a) !important; color: #fff !important; }
 @media (max-width: 760px) { .bcmd { top: auto; bottom: 120px; max-width: 60vw; } .ccmd { min-height: 40px; padding: 4px 9px; font-size: 12px; } }
+
+/* every resource stays visible on short screens: two columns */
+@media (max-width: 900px), (max-height: 560px) { .resources { display: grid; grid-template-columns: repeat(2, auto); gap: 3px 6px; } .resources .rbar { width: 104px; } }
+
+/* codex facts and quizzes */
+.codex .qbig { width: 100%; margin: 0 0 4px; }
+.codex-item .qmark { float: right; width: 18px; height: 18px; border-radius: 50%; background: #d29a2a; color: #2a1408; font-size: 11px; font-weight: 900; display: inline-grid; place-items: center; flex: none; }
+.dyk { margin: 14px 0 6px; font-family: var(--title); color: #7a3a10; }
+.facts { margin: 0; padding-left: 20px; line-height: 1.5; } .facts li { margin: 4px 0; }
+.qq { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.5); border: 1px solid #d8b878; }
+.qopts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.qopt { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 2px solid #8a5428; background: #fff6df; color: #2a1408; font-weight: 700; font-size: 14px; cursor: pointer; }
+.qopt:hover:not(:disabled) { background: #ffe9b0; }
+.qopt.right { background: #8fe07a; border-color: #2e8b3a; } .qopt.wrong { background: #f2958a; border-color: #9c1f1a; }
+.qfb { margin-top: 6px; font-weight: 800; min-height: 1em; } .qfb.good { color: #1f7a2a; } .qfb.warn { color: #9c1f1a; }
+.qscore { font-family: var(--title); font-size: 48px; font-weight: 900; margin: 10px 0; color: #7a3a10; }
+/* phones: keep every resource visible without covering buttons */
+@media (max-height: 560px) {
+  .resources { grid-template-columns: repeat(4, auto); } .resources .rbar, .res.gems .rbar { width: 84px; } .res .ico { width: 24px; height: 24px; }
+  .side { gap: 5px; } .sbtn { min-height: 44px; width: 56px; font-size: 8px; } .sbtn .ico { width: 20px; height: 20px; } .side.right .sbtn.small { width: 56px; }
+  .side.left { top: 46%; } .side.right { top: 60%; }
+  .bigbtn { width: 86px; height: 78px; font-size: 13px; } .bigbtn .ico { width: 36px; height: 36px; }
+  .topcenter { transform: translateX(-50%) scale(.8); transform-origin: top center; }
+}
+@media (max-width: 600px) {
+  .resources { top: 80px; left: 6px; right: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .res { min-width: 0; } .resources .rbar, .res.gems .rbar { width: auto; flex: 1; min-width: 0; padding: 2px 6px 2px 16px; } .res .ico { width: 22px; height: 22px; } .rbar b { font-size: 12px; }
+  .side.left, .side.right { top: 57%; }
+  .topcenter { top: auto; bottom: 122px; transform: translateX(-50%) scale(.7); transform-origin: bottom center; }
+}
+@media (max-height: 560px) { .side.right { flex-direction: row; flex-wrap: wrap; width: 120px; justify-content: flex-end; top: 47%; } }
