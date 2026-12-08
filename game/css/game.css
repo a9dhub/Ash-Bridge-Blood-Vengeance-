@@ -74,7 +74,7 @@ button { font-family: inherit; cursor: pointer; }
 .nation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .nation { text-align: left; padding: 10px; border-radius: 10px; border: 2px solid #8a5428; background: #fff3d6; color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
 .nation span { font-size: 12px; color: #7a5a3a; } .nation.sel { background: linear-gradient(180deg, #ffd66a, #e7a83a); box-shadow: 0 0 0 3px #9c1f1a; }
-.nation.locked { opacity: .5; }
+.nation.locked b, .nation.locked span { opacity: .55; } .nation.locked { cursor: not-allowed; }
 .emblems { display: flex; gap: 8px; flex-wrap: wrap; } .emblem { width: 58px; height: 58px; border-radius: 12px; border: 2px solid #8a5428; background: #5a3016; padding: 5px; }
 .emblem.sel { box-shadow: 0 0 0 3px var(--gold), 0 0 12px var(--gold); }
 .blurb { font-style: italic; color: #5a3a1a; }
@@ -281,3 +281,10 @@ button { font-family: inherit; cursor: pointer; }
   .topcenter { top: auto; bottom: 122px; transform: translateX(-50%) scale(.7); transform-origin: bottom center; }
 }
 @media (max-height: 560px) { .side.right { flex-direction: row; flex-wrap: wrap; width: 120px; justify-content: flex-end; top: 47%; } }
+
+/* national flags */
+.flag { display: block; width: 54px; height: 36px; border-radius: 3px; box-shadow: 0 2px 4px rgba(0,0,0,.35); margin-bottom: 4px; flex: none; }
+
+.nation-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.flag.tiny { display: inline-block; width: 24px; height: 16px; margin: 0 8px -3px 0; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.flag.big { display: inline-block; width: 45px; height: 30px; margin: 0 10px -6px 0; }

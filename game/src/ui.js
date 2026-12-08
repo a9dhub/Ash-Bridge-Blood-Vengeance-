@@ -4,6 +4,7 @@ import { GAME_TITLE, TAGLINE, RESOURCES, BUILDINGS, BUILD_ORDER, UNITS, UNIT_ORD
 import { SLOTS, slotInfo, lastSlot, load, newGameState, deleteSlot, save, capFor, armyCapacity, wallMaxHp, buildingMaxHp, saveSettings } from './state.js';
 import { ICONS, EMBLEM_SVG } from './icons.js';
 import { CODEX } from './codex.js';
+import { flagSVG } from './flags.js';
 import { fmtTime } from './village.js';
 import { createUnitModel, ARMIES } from './models/units.js';
 import { ENEMY_BUILDINGS } from './raid.js';
@@ -68,7 +69,7 @@ export class UI {
   nationPanel(slot) {
     let nation = 'zimbabwe', emblem = 'sun';
     const p = this.openPanel('Choose Your Nation', `
-      <div class="nation-grid">${NATIONS.map(n => `<button class="nation ${n.open ? '' : 'locked'} ${n.id === nation ? 'sel' : ''}" data-n="${n.id}" ${n.open ? '' : 'disabled'}><b>${n.name}</b><span>${n.open ? n.kingdom : 'Coming soon'}</span></button>`).join('')}</div>
+      <div class="nation-grid">${NATIONS.map(n => `<button class="nation ${n.open ? '' : 'locked'} ${n.id === nation ? 'sel' : ''}" data-n="${n.id}" ${n.open ? '' : 'disabled'}>${flagSVG(n.id)}<b>${n.name}</b><span>${n.open ? n.kingdom : 'Coming soon'}</span></button>`).join('')}</div>
       <p class="muted center">The alpha features Zimbabwe and Southern African-inspired kingdoms. All 54 African nations are planned.</p>
       <div class="form-row"><label>Clan name</label><input id="clanName" maxlength="22" value="Zawadi Empire"></div>
       <div class="form-row"><label>Emblem</label><div class="emblems">${EMBLEMS.map(e => `<button class="emblem ${e === emblem ? 'sel' : ''}" data-e="${e}">${EMBLEM_SVG[e]}</button>`).join('')}</div></div>
@@ -123,7 +124,7 @@ export class UI {
     const p = this.openPanel('Historical Codex', `
       <p class="muted">Entries marked <span class="tag history">History</span> summarise documented history. Entries marked <span class="tag fiction">Game fiction</span> describe the invented world of ${GAME_TITLE}. Answer quiz questions to earn Royal Gems.</p>
       <div class="codex">
-        <div class="codex-list"><button class="btn gold qbig" data-quiz="mix">Quiz challenge · 5 questions</button><small class="muted" id="qProgress"></small>${cats.map(c => `<h4>${c}</h4>${CODEX.filter(x => x.cat === c).map(x => `<button class="codex-item" data-c="${x.id}"><span class="tag ${x.tag}">${x.tag === 'history' ? 'History' : 'Fiction'}</span>${x.title}${x.quiz ? '<span class="qmark" title="Has a quiz">?</span>' : ''}</button>`).join('')}`).join('')}</div>
+        <div class="codex-list"><button class="btn gold qbig" data-quiz="mix">Quiz challenge · 5 questions</button><small class="muted" id="qProgress"></small>${cats.map(c => `<h4>${c}</h4>${CODEX.filter(x => x.cat === c).map(x => `<button class="codex-item" data-c="${x.id}">${x.id.startsWith('n_') ? flagSVG(x.id.slice(2), 'flag tiny') : `<span class="tag ${x.tag}">${x.tag === 'history' ? 'History' : 'Fiction'}</span>`}${x.title}${x.quiz ? '<span class="qmark" title="Has a quiz">?</span>' : ''}</button>`).join('')}`).join('')}</div>
         <div class="codex-body" id="codexBody"></div>
       </div>`, { wide: true });
     const st = this.game?.state, canReward = st && st.slot >= 0;
@@ -133,7 +134,7 @@ export class UI {
     const qHTML = (entryId, qi, q) => `<div class="qq" data-qid="${entryId}:${qi}" data-c="${q.c}"><b>${q.q}</b><div class="qopts">${shuffle(q.a.map((t, k) => ({ t, k }))).map(o => `<button class="qopt" data-k="${o.k}">${o.t}</button>`).join('')}</div><div class="qfb"></div></div>`;
     const show = id => {
       const c = CODEX.find(x => x.id === id);
-      $('#codexBody', p).innerHTML = `<h3>${c.title}</h3><span class="tag ${c.tag}">${c.tag === 'history' ? 'Documented history' : 'Game fiction'}</span><p>${c.text}</p>
+      $('#codexBody', p).innerHTML = `<h3>${c.id.startsWith('n_') ? flagSVG(c.id.slice(2), 'flag big') : ''}${c.title}</h3><span class="tag ${c.tag}">${c.tag === 'history' ? 'Documented history' : 'Game fiction'}</span><p>${c.text}</p>
         ${c.facts ? `<h4 class="dyk">Did you know?</h4><ul class="facts">${c.facts.map(f => `<li>${f}</li>`).join('')}</ul>` : ''}
         ${c.quiz ? `<h4 class="dyk">Quick quiz</h4>${c.quiz.map((q, qi) => qHTML(c.id, qi, q)).join('')}` : ''}`;
       if (st) st.codexSeen[id] = true;
