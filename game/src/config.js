@@ -1,8 +1,8 @@
-// ROOTS OF WAR — game data definitions (pure data, no rendering).
+// COLONEL WARS — game data definitions (pure data, no rendering).
 // Costs: cost[i] is the price to reach level i+1 (cost[0] = construction).
 // Times are in seconds. Rates are per minute.
 
-export const GAME_TITLE = 'Roots of War';
+export const GAME_TITLE = 'Colonel Wars';
 export const TAGLINE = 'Build your homeland. Defend your heritage. Rise as an empire.';
 export const SAVE_VERSION = 1;
 

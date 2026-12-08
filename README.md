@@ -1,4 +1,4 @@
-# Roots of War
+# Colonel Wars
 
 *Build your homeland. Defend your heritage. Rise as an empire.*
 

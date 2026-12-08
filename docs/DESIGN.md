@@ -1,4 +1,4 @@
-# Roots of War: design notes (alpha)
+# Colonel Wars: design notes (alpha)
 
 ## Core loop
 Collect, then build, then upgrade (4 levels), then train, then raid, then defend.

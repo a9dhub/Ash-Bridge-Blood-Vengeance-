@@ -1,8 +1,8 @@
 // Game state creation, save slots and persistence (localStorage).
 import { BUILDINGS, TERRITORY, WALL, SAVE_VERSION, INVASION, UNIT_ORDER, CAPPED, hallLevel } from './config.js';
 
-const KEY = n => `rootsofwar.slot.${n}`;
-const LAST = 'rootsofwar.lastSlot';
+const KEY = n => `colonelwars.slot.${n}`;
+const LAST = 'colonelwars.lastSlot';
 export const SLOTS = 3;
 
 let uid = 1;
@@ -165,7 +165,7 @@ function migrate(s, slot) {
   return s;
 }
 
-const SETTINGS_KEY = 'rootsofwar.settings';
+const SETTINGS_KEY = 'colonelwars.settings';
 export function loadSettings() {
   const d = { music: 0.5, sfx: 0.7, quality: 'high', showGridLabels: true };
   try { return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return d; }
