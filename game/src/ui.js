@@ -70,17 +70,22 @@ export class UI {
     let nation = 'zimbabwe', emblem = 'sun';
     const p = this.openPanel('Choose Your Nation', `
       <div class="nation-grid">${NATIONS.map(n => `<button class="nation ${n.open ? '' : 'locked'} ${n.id === nation ? 'sel' : ''}" data-n="${n.id}" ${n.open ? '' : 'disabled'}>${flagSVG(n.id)}<b>${n.name}</b><span>${n.open ? n.kingdom : 'Coming soon'}</span></button>`).join('')}</div>
-      <p class="muted center">The alpha features Zimbabwe and Southern African-inspired kingdoms. All 54 African nations are planned.</p>
+      <p class="muted center">Every nation plays the same game for now: choose the one you want to represent. Its flag flies over your Chief's Hall.</p>
       <div class="form-row"><label>Clan name</label><input id="clanName" maxlength="22" value="Zawadi Empire"></div>
       <div class="form-row"><label>Emblem</label><div class="emblems">${EMBLEMS.map(e => `<button class="emblem ${e === emblem ? 'sel' : ''}" data-e="${e}">${EMBLEM_SVG[e]}</button>`).join('')}</div></div>
-      <p class="blurb">${NATIONS[0].blurb}</p>
+      <p class="blurb" id="nBlurb"><b>${NATIONS[0].kingdom}.</b> ${NATIONS[0].blurb}</p>
       <div class="actions"><button class="btn gold big" data-a="begin">Found Your Settlement</button></div>`, { wide: true });
     p.addEventListener('click', e => {
-      const n = e.target.closest('[data-n]'); if (n && !n.disabled) { nation = n.dataset.n; p.querySelectorAll('.nation').forEach(x => x.classList.toggle('sel', x === n)); }
+      const n = e.target.closest('[data-n]'); if (n && !n.disabled) {
+        const prev = NATIONS.find(x => x.id === nation), nn = NATIONS.find(x => x.id === n.dataset.n);
+        nation = nn.id; p.querySelectorAll('.nation').forEach(x => x.classList.toggle('sel', x === n)); this.click();
+        $('#nBlurb', p).innerHTML = `<b>${nn.kingdom}.</b> ${nn.blurb}`;
+        const inp = $('#clanName', p); if (!inp.value.trim() || inp.value === prev.clan) inp.value = nn.clan;
+      }
       const em = e.target.closest('[data-e]'); if (em) { emblem = em.dataset.e; p.querySelectorAll('.emblem').forEach(x => x.classList.toggle('sel', x === em)); this.click(); }
       if (e.target.closest('[data-a="begin"]')) {
         this.click();
-        const s = newGameState({ clanName: $('#clanName', p).value.trim() || 'Zawadi Empire', nation, emblem, slot });
+        const s = newGameState({ clanName: $('#clanName', p).value.trim() || NATIONS.find(x => x.id === nation).clan, nation, emblem, slot });
         this.closePanels(); this.setScreen(null);
         this.game.load(s);
         this.toast('Welcome, Chief! Collect resources, train warriors and prepare your defences.', 'good');
@@ -91,7 +96,7 @@ export class UI {
   loadPanel(forNew = false) {
     const rows = () => Array.from({ length: SLOTS }, (_, i) => {
       const s = slotInfo(i);
-      return `<div class="slot"><div><b>Slot ${i + 1}</b> ${s ? `— ${escapeHTML(s.name)} · Chief's Hall ${s.hall} · Leader lvl ${s.level}<br><span class="muted">${new Date(s.saved).toLocaleString()}</span>` : '<span class="muted">Empty</span>'}</div>
+      return `<div class="slot"><div><b>Slot ${i + 1}</b> ${s ? `— ${flagSVG(s.nation || 'zimbabwe', 'flag tiny')}${escapeHTML(s.name)} · Chief's Hall ${s.hall} · Leader lvl ${s.level}<br><span class="muted">${new Date(s.saved).toLocaleString()}</span>` : '<span class="muted">Empty</span>'}</div>
         <div>${s && !forNew ? `<button class="btn small gold" data-load="${i}">Load</button>` : ''}${forNew ? `<button class="btn small gold" data-new="${i}">${s ? 'Overwrite' : 'Use'}</button>` : ''}${s ? `<button class="btn small red" data-del="${i}">Delete</button>` : ''}</div></div>`;
     }).join('');
     const p = this.openPanel(forNew ? 'Choose a Save Slot' : 'Load Game', `<div class="slots">${rows()}</div>`);
@@ -176,7 +181,7 @@ export class UI {
       const b = e.target.closest('[data-c]'); if (b && b.classList.contains('codex-item')) { this.click(); p.onQuizAnswer = null; show(b.dataset.c); }
     });
     progress();
-    show('n_zimbabwe');
+    show(CODEX.some(x => x.id === 'n_' + st?.clan?.nation) ? 'n_' + st.clan.nation : 'n_zimbabwe');
   }
   creditsPanel() {
     this.openPanel('Credits', `<div class="credits"><h3>${GAME_TITLE}</h3><p>${TAGLINE}</p>
@@ -193,7 +198,7 @@ export class UI {
       <div class="profile panel-wood">
         <div class="emblem-badge">${EMBLEM_SVG[s.clan.emblem] || ''}</div>
         <div class="lvl-shield" id="hLvl">1</div>
-        <div class="pinfo"><div class="clan" id="hClan"></div><div class="xpbar"><i id="hXp"></i><span id="hXpT"></span></div></div>
+        <div class="pinfo"><div class="clan">${flagSVG(s.clan.nation || 'zimbabwe', 'flag tiny')}<span id="hClan"></span></div><div class="xpbar"><i id="hXp"></i><span id="hXpT"></span></div></div>
       </div>
       <div class="topcenter">
         <div class="chip panel-wood">${this.icon('builder')}<div><small>Builders</small><b id="hBuild">0/2</b></div></div>

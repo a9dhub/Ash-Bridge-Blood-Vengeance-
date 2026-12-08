@@ -5,6 +5,7 @@ import { territoryBounds, wallMaxHp, buildingMaxHp } from './state.js';
 import { buildingModel, wallModel, wallRubble, rubble } from './models/buildings.js';
 import { createUnitModel, Humanoid } from './models/units.js';
 import { getTex } from './textures.js';
+import { flagSVG } from './flags.js';
 import { NavGrid, cellOf } from './pathfinding.js';
 
 const WHITE = new THREE.Color(0xffffff), GREEN = new THREE.Color(0x3cff5a), RED = new THREE.Color(0xff3030), YELLOW = new THREE.Color(0xffd12a), DIM = new THREE.Color(0x555555);
@@ -51,10 +52,35 @@ export class Village {
     const m = b.hp <= 0 && b.level > 0 ? rubble(def.size) : buildingModel(b.type, b.level, def.size);
     m.position.set(b.x + def.size / 2, 0, b.z + def.size / 2);
     m.rotation.y = (b.rot || 0) * Math.PI / 2;
+    if (b.type === 'chief_hall' && !(b.hp <= 0 && b.level > 0)) m.add(this.nationFlag(def.size));
     m.userData.bid = b.id;
     m.traverse(o => { o.userData.bid = b.id; });
     this.root.add(m); this.bMeshes.set(b.id, m);
     return m;
+  }
+  // flagpole with the player's national flag, beside the Chief's Hall
+  nationFlag(size) {
+    const g = new THREE.Group(); g.position.set(-size / 2 - 0.15, 0, size / 2 + 0.15);
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 4.2, 6), new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 0.8 })));
+    g.children[0].position.y = 2.1; g.children[0].castShadow = true;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.6, roughness: 0.4 })); knob.position.y = 4.25; g.add(knob);
+    const cv = document.createElement('canvas'); cv.width = 192; cv.height = 128;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const img = new Image();
+    img.onload = () => { cv.getContext('2d').drawImage(img, 0, 0, 192, 128); tex.needsUpdate = true; };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(flagSVG(this.s.clan?.nation || 'zimbabwe').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="192" height="128" '));
+    const geo = new THREE.PlaneGeometry(1.5, 1, 12, 4); geo.translate(0.75, 0, 0);
+    const cloth = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 }));
+    cloth.position.y = 3.6; cloth.castShadow = true; g.add(cloth);
+    cloth.userData.base = Float32Array.from(geo.attributes.position.array);
+    this.flagCloth = cloth;
+    return g;
+  }
+  waveFlag(t) {
+    const c = this.flagCloth; if (!c) return;
+    const pos = c.geometry.attributes.position, b = c.userData.base;
+    for (let i = 0; i < pos.count; i++) { const x = b[i * 3]; pos.array[i * 3 + 2] = Math.sin(x * 3 - t * 4) * 0.12 * x; }
+    pos.needsUpdate = true; c.geometry.computeVertexNormals();
   }
   removeBuildingMesh(id) { const m = this.bMeshes.get(id); if (m) this.root.remove(m); this.bMeshes.delete(id); const l = this.labels.get(id); if (l) { l.el.remove(); this.labels.delete(id); } }
   wallKey(w) { return `${w.x},${w.z}`; }
@@ -206,6 +232,7 @@ export class Village {
     return null;
   }
   updateLife(dt) {
+    this.flagT = (this.flagT || 0) + dt; this.waveFlag(this.flagT);
     for (const u of this.army) u.update(dt);
     for (const v of this.villagers) {
       if (!v.model.root.visible) continue;
