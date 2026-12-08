@@ -79,6 +79,11 @@ export class Battle {
   chooseTarget(u) {
     const foes = this.enemiesOf(u.team);
     const near = (list, maxD) => { let best = null, bd = maxD; for (const f of list) { const d = Math.hypot(f.x - u.x, f.z - u.z) - (f.def.taunt ? 1.5 : 0); if (d < bd) { bd = d; best = f; } } return best; };
+    if (u.order) { // holding a position: only engage enemies that come near it
+      const o = u.order; let best = null, bd = Infinity;
+      for (const f of foes) { if (Math.hypot(f.x - o.x, f.z - o.z) > o.leash) continue; const d = Math.hypot(f.x - u.x, f.z - u.z); if (d < bd) { bd = d; best = f; } }
+      return best;
+    }
     if (u.role === 'defender') {
       if (this.mode === 'raid') {
         const t = near(foes, 9);
@@ -248,6 +253,7 @@ export class Battle {
     }
     if (u.blockWall && u.blockWall.dead) { u.blockWall = null; this.repath(u); }
     const goal = u.blockWall || u.target;
+    if (!goal && u.order) { this.goToOrder(u, spd, dt); return; }
     if (!goal) { // nothing to fight
       if (u.role === 'defender' && this.mode === 'raid' && Math.hypot(u.home.x - u.x, u.home.z - u.z) > 0.5) this.moveToward(u, u.home.x, u.home.z, spd, dt);
       else { u.model.play(this.isOverFor(u.team) ? 'victory' : 'idle'); u.model.update(dt); }
@@ -290,6 +296,23 @@ export class Battle {
     const tx = next.x + 0.5, tz = next.z + 0.5;
     if (Math.hypot(tx - u.x, tz - u.z) < 0.25) { path.shift(); }
     this.moveToward(u, tx, tz, spd, dt);
+  }
+  // ---------------------------------------------------------------- player orders
+  // order = { x, z, leash } makes a unit walk to (x, z), stay there and fight only what comes within `leash` of it.
+  setOrder(u, order) {
+    u.order = order; u.orderPath = null; u.target = null; u.blockWall = null; u.path = null; u.retargetT = 0;
+  }
+  goToOrder(u, spd, dt) {
+    const o = u.order, d = Math.hypot(o.x - u.x, o.z - u.z);
+    if (d < 0.3) { this.face(u, o.fx ?? u.x, o.fz ?? u.z + 1); u.model.play(this.isOverFor(u.team) ? 'victory' : 'idle'); u.model.update(dt); return; }
+    if (!u.orderPath || u.orderPathT <= 0) {
+      u.orderPath = this.grid.path(cellOf(u.x), cellOf(u.z), (x, z) => Math.hypot(x + 0.5 - o.x, z + 0.5 - o.z) < 0.9, cellOf(o.x), cellOf(o.z), u.team, false, 4000) || [];
+      u.orderPathT = 2;
+    }
+    u.orderPathT -= dt;
+    const p = u.orderPath;
+    if (p.length) { const n = p[0], tx = n.x + 0.5, tz = n.z + 0.5; if (Math.hypot(tx - u.x, tz - u.z) < 0.3) p.shift(); this.moveToward(u, tx, tz, spd, dt); }
+    else this.moveToward(u, o.x, o.z, spd, dt, true);
   }
   moveToward(u, tx, tz, spd, dt, safe = false) {
     const dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz);
@@ -348,6 +371,7 @@ export class Battle {
       const dmg = s.defense.dmg, kind = s.defense.proj, splash = s.defense.splash;
       const tgt = best;
       this.sfx?.(kind === 'bullet' ? 'gun' : kind === 'cannon' ? 'cannon' : 'bow');
+      if (kind === 'cannon') { fx.smoke(from.x, from.y + 0.2, from.z, 1.1); fx.smoke(from.x, from.y + 0.3, from.z, 0.8); }
       fx.shoot(kind, from, to, () => {
         if (splash) { fx.explosion(to.x, to.z, 0.7); for (const u of this.units) if (!u.dead && u.team !== s.team && Math.hypot(u.x - to.x, u.z - to.z) < splash) this.damage(u, dmg, null); }
         else this.damage(tgt, dmg, null);

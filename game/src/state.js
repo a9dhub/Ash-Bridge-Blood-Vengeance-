@@ -55,7 +55,7 @@ export function newGameState({ clanName, nation, emblem, slot }) {
       B('farm', 5, 3),
       B('barracks', -9, 3),
       B('house', -5, -7), B('house', 2, -7), B('house', -5, 4),
-      B('storehouse', 5, -3), B('farm', -9, -3),
+      B('storehouse', 5, -3), B('farm', -9, -3), B('quarry', -1, -9),
       B('watchtower', -6, 8), B('watchtower', 4, 8),
     ],
     walls: makeWalls(0, 1),

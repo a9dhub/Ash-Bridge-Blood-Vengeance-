@@ -1,6 +1,6 @@
 // The player's village view: building & wall meshes, placement grid, labels, idle army, villagers, ambient life.
 import * as THREE from 'three';
-import { BUILDINGS } from './config.js';
+import { RESOURCES, BUILDINGS } from './config.js';
 import { territoryBounds, wallMaxHp, buildingMaxHp } from './state.js';
 import { buildingModel, wallModel, wallRubble, rubble } from './models/buildings.js';
 import { createUnitModel, Humanoid } from './models/units.js';
@@ -239,9 +239,9 @@ export class Village {
     let l = this.labels.get(id);
     if (!l) {
       const el = document.createElement('div'); el.className = 'blabel';
-      el.innerHTML = '<div class="bubble"></div><div class="timer"><span class="tt"></span><div class="bar"><i></i></div></div>';
+      el.innerHTML = '<div class="bubble"></div><div class="timer"><span class="tt"></span><div class="bar"><i></i></div></div><div class="stock"><i></i></div>';
       this.labelRoot.appendChild(el);
-      l = { el, bubble: el.querySelector('.bubble'), timer: el.querySelector('.timer'), tt: el.querySelector('.tt'), fill: el.querySelector('.bar i'), key: null };
+      l = { el, bubble: el.querySelector('.bubble'), timer: el.querySelector('.timer'), tt: el.querySelector('.tt'), fill: el.querySelector('.bar i'), stock: el.querySelector('.stock'), stockFill: el.querySelector('.stock i'), key: null };
       el.querySelector('.bubble').addEventListener('pointerdown', e => { e.stopPropagation(); this.game.collect(id); });
       this.labels.set(id, l);
     }
@@ -275,6 +275,10 @@ export class Village {
         const st = this.game.stored(b);
         if (st >= Math.max(1, def.prod.store[b.level - 1] * 0.15)) bub = def.prod.res;
       }
+      // storage meter: how full this producer is
+      const showStock = def.prod && b.level > 0 && b.hp > 0 && !b.upgradeEnd;
+      l.stock.style.display = showStock ? '' : 'none';
+      if (showStock) { l.stockFill.style.width = `${Math.min(100, this.game.stored(b) / def.prod.store[b.level - 1] * 100)}%`; l.stockFill.style.background = RESOURCES[def.prod.res].color; }
       if (bub !== l.key) { l.key = bub; l.bubble.style.display = bub ? '' : 'none'; if (bub) l.bubble.innerHTML = this.game.ui.icon(bub); }
       if (b.hp <= 0 && b.level > 0) { l.timer.style.display = ''; l.tt.textContent = 'Destroyed — repair'; l.fill.style.width = '0%'; }
     }

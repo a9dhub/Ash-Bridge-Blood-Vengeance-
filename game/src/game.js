@@ -362,7 +362,7 @@ export class Game {
         kind: 'building', team: 'player', type: b.type, ref: b, x: b.x, z: b.z, size: def.size,
         hp: b.hp, maxHp: b.level > 0 ? buildingMaxHp(b) : def.hp[0] * 0.5, isHQ: b.type === 'chief_hall',
         resource: !!def.prod || b.type === 'storehouse',
-        defense: def.defense && b.level > 0 ? { range: def.defense.range[L - 1], dmg: def.defense.dmg[L - 1], cd: def.defense.cd, proj: def.defense.proj } : null,
+        defense: def.defense && b.level > 0 ? { range: def.defense.range[L - 1], dmg: def.defense.dmg[L - 1], cd: def.defense.cd[L - 1], proj: def.defense.proj[L - 1], splash: def.defense.splash[L - 1] || 0 } : null,
         aura: def.aura && b.level > 0 ? { range: def.aura.range[L - 1], hps: def.aura.hps[L - 1] } : null,
         height: m?.userData.height, firePoint: m?.userData.firePoint,
       });
@@ -432,8 +432,82 @@ export class Game {
     this.abilityCd = {};
     this.world.focus(0, 6, 66);
     this.audio.setMode('battle'); this.sfx('horn');
+    this.selectedUnits = new Set(); this.moveArmed = false;
     this.ui.showBattleHUD('defence');
     this.ui.toast(wave.faction === 'colonial' ? 'A colonial expedition is attacking your village!' : 'Raiders are attacking your village!', 'bad');
+  }
+  // ---------------------------------------------------------------- battle commands (player warriors)
+  myWarriors() { return this.battle ? this.battle.units.filter(u => !u.dead && u.team === 'player') : []; }
+  commandGroup() {
+    const sel = this.myWarriors().filter(u => this.selectedUnits.has(u.id));
+    return sel.length ? sel : this.myWarriors();
+  }
+  leashFor(u) { return u.range > 2 ? u.range + 1.5 : 3.5; }
+  selectUnit(u) {
+    if (!this.selectedUnits) this.selectedUnits = new Set();
+    if (this.selectedUnits.has(u.id)) { this.selectedUnits.delete(u.id); this.markSelected(u, false); }
+    else { this.selectedUnits.add(u.id); this.markSelected(u, true); }
+    this.sfx('click'); this.ui.refreshBattleHUD();
+  }
+  clearSelection() {
+    for (const u of this.battle?.units || []) this.markSelected(u, false);
+    this.selectedUnits = new Set(); this.ui.refreshBattleHUD();
+  }
+  markSelected(u, on) {
+    if (on && !u.selRing) {
+      u.selRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 24), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.95, depthWrite: false }));
+      u.selRing.rotation.x = -Math.PI / 2; u.selRing.position.y = 0.06; u.selRing.scale.setScalar(u.type === 'elephant' ? 2.2 : 1);
+      u.model.root.add(u.selRing);
+    } else if (!on && u.selRing) { u.model.root.remove(u.selRing); u.selRing.geometry.dispose(); u.selRing.material.dispose(); u.selRing = null; }
+  }
+  pickUnitAt(sx, sy) {
+    let best = null, bd = 34;
+    for (const u of this.myWarriors()) { const p = this.world.project(new THREE.Vector3(u.x, 0.9, u.z)); if (!p.visible) continue; const d = Math.hypot(p.x - sx, p.y - sy); if (d < bd) { bd = d; best = u; } }
+    return best;
+  }
+  orderAttack() {
+    const g = this.commandGroup(); if (!g.length) return;
+    for (const u of g) this.battle.setOrder(u, null);
+    this.ui.toast(`${g.length} warrior${g.length > 1 ? 's' : ''}: attack!`, ''); this.sfx('horn');
+  }
+  orderMove(p) {
+    const g = this.commandGroup(); if (!g.length || !p) return;
+    const cols = Math.ceil(Math.sqrt(g.length));
+    g.forEach((u, i) => {
+      const ox = (i % cols - (cols - 1) / 2) * 0.95, oz = (Math.floor(i / cols) - (Math.ceil(g.length / cols) - 1) / 2) * 0.95;
+      this.battle.setOrder(u, { x: p.x + ox, z: p.z + oz, leash: this.leashFor(u) });
+    });
+    this.world.fx.ring(p.x, p.z, 0xffd84a, 1.6); this.sfx('click');
+  }
+  orderHoldWalls() {
+    const b = this.battle; if (!b || this.mode !== 'defence') return;
+    const g = this.commandGroup(); if (!g.length) return;
+    const walls = b.structures.filter(st => st.kind === 'wall' && st.team === 'player' && !st.dead);
+    if (!walls.length) { this.ui.toast('Your walls have fallen — defend the village instead', 'warn'); return; }
+    const hall = this.state.buildings.find(x => x.type === 'chief_hall');
+    const vc = hall ? { x: hall.x + 2, z: hall.z + 2 } : { x: 0, z: 0 };
+    const foes = b.units.filter(u => !u.dead && u.team === 'enemy');
+    const threat = st => foes.length ? Math.min(...foes.map(f => Math.hypot(f.x - st.cx, f.z - st.cz))) : 0;
+    const sorted = walls.map(st => ({ st, t: threat(st) })).sort((a, c) => a.t - c.t);
+    const slots = [];
+    for (const { st } of sorted) {
+      if (slots.length >= g.length) break;
+      const cx = st.x + 0.5, cz = st.z + 0.5, dx = vc.x - cx, dz = vc.z - cz, L = Math.hypot(dx, dz) || 1;
+      const s = { cx, cz, dx: dx / L, dz: dz / L };
+      if (slots.some(o => Math.hypot(o.cx - cx, o.cz - cz) < 1.2)) continue;
+      slots.push(s);
+    }
+    while (slots.length < g.length) slots.push(slots[slots.length % Math.max(1, slots.length)] || { cx: vc.x, cz: vc.z, dx: 0, dz: 0 });
+    // ranged warriors stand right behind the wall; melee a step further in, ready for anyone who breaks through
+    const order = [...g].sort((a, c) => (c.range > 2) - (a.range > 2));
+    const free = [...slots];
+    for (const u of order) {
+      let bi = 0, bd = Infinity; free.forEach((sl, i) => { const d = Math.hypot(sl.cx - u.x, sl.cz - u.z); if (d < bd) { bd = d; bi = i; } });
+      const sl = free.splice(bi, 1)[0] || slots[0];
+      const inset = u.range > 2 ? 1.25 : 2.2;
+      b.setOrder(u, { x: sl.cx + sl.dx * inset, z: sl.cz + sl.dz * inset, leash: this.leashFor(u), fx: sl.cx - sl.dx * 4, fz: sl.cz - sl.dz * 4 });
+    }
+    this.ui.toast(`${g.length} warrior${g.length > 1 ? 's' : ''} manning the walls`, ''); this.sfx('horn');
   }
   onVillageStructureDestroyed(st) {
     st.ref.hp = 0;
@@ -532,6 +606,7 @@ export class Game {
     this.showForbidden(true);
     this.world.focus(0, 2, 52);
     this.audio.setMode('danger');
+    this.selectedUnits = new Set(); this.moveArmed = false;
     this.ui.showBattleHUD('raid');
   }
   nextOpponent() { if (!this.raid || this.raid.params.stage != null || this.mode !== 'raidScout') return; this.abortRaid(true); this.startRaid({ rival: true }); }

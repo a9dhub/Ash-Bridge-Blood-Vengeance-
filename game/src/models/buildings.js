@@ -303,26 +303,65 @@ const B = {
     return g;
   },
   watchtower(L) {
+    // L1-2: timber tower with archers · L3: stone tower with a cannon · L4: tall stone tower with a Gatling gun
     const g = new THREE.Group();
-    const H = pick(L, 2.0, 2.4, 2.7, 3.1);
-    if (L >= 4) {
-      g.add(cyl(0.6, 0.78, H, M.stone, 0, H / 2, 0, 12));
-      g.add(cyl(0.63, 0.66, 0.3, M.chevron, 0, H * 0.6, 0, 12));
-    } else {
+    const H = pick(L, 2.0, 2.4, 2.7, 3.2);
+    const archer = (x, z, ry) => {
+      const a = new THREE.Group(); a.position.set(x, H + 0.06, z); a.rotation.y = ry;
+      const skin = mat('towerSkin', { color: 0x5a3520, rough: 0.7 });
+      a.add(cyl(0.11, 0.14, 0.42, mat('towerWrap', { color: 0xb5651d }), 0, 0.21, 0, 8));
+      a.add(cyl(0.1, 0.1, 0.26, skin, 0, 0.55, 0, 8));
+      a.add(sphere(0.1, skin, 0, 0.78, 0, 10, 8));
+      a.add(cyl(0.102, 0.102, 0.03, M.red, 0, 0.83, 0, 10));
+      a.add(rot(cyl(0.03, 0.03, 0.3, skin, 0, 0.6, 0.16, 5), Math.PI / 2, 0, 0));
+      a.add(rot(torus(0.24, 0.015, M.darkWood, 0, 0.62, 0.3, Math.PI * 0.9), 0, Math.PI / 2, Math.PI / 2));
+      g.add(a);
+    };
+    if (L <= 2) {
       for (const s of [-1, 1]) for (const t of [-1, 1]) g.add(rot(cyl(0.06, 0.08, H, M.wood, s * 0.55, H / 2, t * 0.55, 6), t * 0.06, 0, -s * 0.06));
       for (let y = 0.6; y < H - 0.2; y += 0.7) { g.add(box(1.05, 0.05, 0.05, M.wood, 0, y, 0.52)); g.add(box(1.05, 0.05, 0.05, M.wood, 0, y, -0.52)); }
-      if (L >= 3) g.add(cyl(0.6, 0.75, H * 0.45, M.stone, 0, H * 0.225, 0, 10));
-      // ladder
       for (let y = 0.2; y < H; y += 0.25) g.add(box(0.3, 0.03, 0.03, M.wood, 0, y, 0.68));
+      g.add(box(1.4, 0.12, 1.4, M.wood, 0, H, 0));
+      for (const s of [-1, 1]) { g.add(box(1.4, 0.3, 0.06, M.wood, 0, H + 0.18, s * 0.68)); g.add(box(0.06, 0.3, 1.4, M.wood, s * 0.68, H + 0.18, 0)); }
+      for (const s of [-1, 1]) for (const t of [-1, 1]) g.add(cyl(0.04, 0.04, 1.1, M.wood, s * 0.6, H + 0.6, t * 0.6, 5));
+      g.add(cone(1.1, 0.8, M.thatch, 0, H + 1.5, 0, 10));
+      archer(0.2, 0.25, 0.3);
+      if (L >= 2) { archer(-0.25, -0.2, Math.PI + 0.4); banner(g, 0.68, 0.7, H + 1.6, M.darkWood, M.cloth, null); }
+    } else {
+      const R = L >= 4 ? 0.72 : 0.66;
+      g.add(cyl(R - 0.06, R + 0.14, H, M.stone, 0, H / 2, 0, 14));
+      g.add(cyl(R - 0.02, R, 0.26, M.chevron, 0, H * 0.62, 0, 14));
+      g.add(cyl(R + 0.1, R + 0.06, 0.14, M.stone, 0, H, 0, 14));
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; g.add(rot(box(0.22, 0.3, 0.14, M.stone, Math.cos(a) * (R + 0.02), H + 0.22, Math.sin(a) * (R + 0.02)), 0, -a, 0)); }
+      g.add(box(0.36, 0.6, 0.06, M.darkWood, 0, 0.3, R + 0.08)); // door
+      if (L === 3) {
+        // field cannon on a timber carriage
+        const c = new THREE.Group(); c.position.set(0, H + 0.08, 0); c.rotation.y = 0.6;
+        c.add(box(0.5, 0.16, 0.7, M.wood, 0, 0.12, 0));
+        for (const s of [-1, 1]) c.add(rot(cyl(0.2, 0.2, 0.06, M.darkWood, s * 0.29, 0.2, 0.1, 12), 0, 0, Math.PI / 2));
+        c.add(rot(cyl(0.1, 0.13, 0.95, M.iron, 0, 0.36, 0.25, 10), Math.PI / 2 - 0.08, 0, 0));
+        c.add(sphere(0.13, M.iron, 0, 0.36, -0.22, 8, 6));
+        g.add(c);
+        for (let i = 0; i < 3; i++) g.add(sphere(0.07, M.iron, -0.35 + i * 0.12, H + 0.15, -0.35, 6, 5));
+      } else {
+        // Gatling gun: rotating barrel cluster on a tripod mount, with ammunition crate and a canopy
+        const gg = new THREE.Group(); gg.position.set(0, H + 0.08, 0); gg.rotation.y = 0.6;
+        for (const s of [-1, 1]) gg.add(rot(cyl(0.025, 0.025, 0.5, M.iron, s * 0.15, 0.2, 0, 5), 0, 0, s * 0.3));
+        gg.add(rot(cyl(0.025, 0.025, 0.5, M.iron, 0, 0.2, -0.15, 5), -0.3, 0, 0));
+        gg.add(box(0.22, 0.18, 0.3, M.bronze, 0, 0.48, -0.1));
+        for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; gg.add(rot(cyl(0.022, 0.022, 0.8, M.iron, Math.cos(a) * 0.06, 0.48 + Math.sin(a) * 0.06, 0.4, 5), Math.PI / 2, 0, 0)); }
+        gg.add(rot(torus(0.08, 0.02, M.bronze, 0, 0.48, 0.72), 0, 0, 0));
+        gg.add(rot(cyl(0.012, 0.012, 0.18, M.iron, 0.14, 0.48, -0.15, 4), 0, 0, Math.PI / 2));
+        gg.add(box(0.12, 0.22, 0.1, M.bronze, 0, 0.66, -0.05)); // gravity magazine
+        g.add(gg);
+        g.add(box(0.35, 0.2, 0.25, M.wood, -0.4, H + 0.18, -0.3));
+        for (const s of [-1, 1]) for (const t of [-1, 1]) g.add(cyl(0.035, 0.035, 1.1, M.darkWood, s * 0.55, H + 0.6, t * 0.55, 5));
+        g.add(scl(cone(1.0, 0.45, M.cloth, 0, H + 1.35, 0, 4), 1, 1, 1));
+        banner(g, -R - 0.1, 0.1, H + 1.8, M.darkWood, M.cloth, M.gold);
+      }
     }
-    g.add(box(1.4, 0.12, 1.4, M.wood, 0, H, 0));
-    for (const s of [-1, 1]) { g.add(box(1.4, 0.35, 0.06, M.wood, 0, H + 0.2, s * 0.68)); g.add(box(0.06, 0.35, 1.4, M.wood, s * 0.68, H + 0.2, 0)); }
-    for (const s of [-1, 1]) for (const t of [-1, 1]) g.add(cyl(0.04, 0.04, 0.8, M.wood, s * 0.6, H + 0.45, t * 0.6, 5));
-    g.add(cone(1.1, 0.8, M.thatch, 0, H + 1.2, 0, 10));
-    if (L >= 2) banner(g, 0.68, 0.7, H + 1.4, M.darkWood, M.cloth, L >= 3 ? M.gold : null);
-    if (L >= 4) g.add(cone(0.07, 0.4, M.gold, 0, H + 1.75, 0, 6));
-    g.userData.height = H + 1.6;
-    g.userData.firePoint = H + 0.5;
+    g.userData.height = H + (L <= 2 ? 1.9 : 1.4);
+    g.userData.firePoint = H + 0.55;
     return g;
   },
   healing_hut(L) {

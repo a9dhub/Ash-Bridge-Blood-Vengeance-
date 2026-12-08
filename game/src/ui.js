@@ -96,8 +96,8 @@ export class UI {
     const p = this.openPanel(forNew ? 'Choose a Save Slot' : 'Load Game', `<div class="slots">${rows()}</div>`);
     p.addEventListener('click', e => {
       const l = e.target.closest('[data-load]'); if (l) { this.click(); const s = load(+l.dataset.load); if (s) { this.closePanels(); this.setScreen(null); this.game.load(s); } }
-      const n = e.target.closest('[data-new]'); if (n) { const i = +n.dataset.new; if (slotInfo(i) && !confirm('Overwrite this save? Its progress will be lost.')) return; this.closePanels(); this.nationPanel(i); }
-      const d = e.target.closest('[data-del]'); if (d) { if (confirm('Delete this save permanently?')) { deleteSlot(+d.dataset.del); this.loadPanel(forNew); this.showMenu(); this.loadPanel(forNew); } }
+      const n = e.target.closest('[data-new]'); if (n) { const i = +n.dataset.new; if (slotInfo(i) && !this.confirmTap(n, 'Tap again to overwrite')) return; this.closePanels(); this.nationPanel(i); }
+      const d = e.target.closest('[data-del]'); if (d) { if (this.confirmTap(d, 'Tap again to delete')) { deleteSlot(+d.dataset.del); this.loadPanel(forNew); this.showMenu(); this.loadPanel(forNew); } }
     });
   }
   settingsPanel() {
@@ -150,7 +150,7 @@ export class UI {
         <div class="chip panel-wood">${this.icon('trainer')}<div><small>Trainers</small><b id="hTrain">0/1</b></div></div>
         <div class="chip invasion panel-wood" id="hInv">${this.icon('horn')}<div><small>Next invasion</small><b id="hInvT">--</b></div></div>
       </div>
-      <div class="resources">${['gold', 'bloom', 'timber', 'stone', 'grain', 'ancestral'].map(r => `<div class="res" data-r="${r}">${this.icon(r)}<div class="rbar"><small>${RESOURCES[r].name}</small><b id="r_${r}">0</b><div class="cap"><i id="c_${r}" style="background:${RESOURCES[r].color}"></i></div></div></div>`).join('')}
+      <div class="resources">${['gold', 'bloom', 'timber', 'stone', 'grain', 'ancestral'].map(r => `<div class="res" data-r="${r}">${this.icon(r)}<div class="rbar"><small>${RESOURCES[r].name}</small><b><span id="r_${r}">0</span><em id="m_${r}"></em></b><div class="cap"><i id="c_${r}" style="background:${RESOURCES[r].color}"></i></div></div></div>`).join('')}
         <div class="res gems" data-r="gems">${this.icon('gems')}<div class="rbar"><small>Royal Gems</small><b id="r_gems">0</b></div></div></div>
       <div class="side left">
         <button class="sbtn" data-a="missions">${this.icon('missions')}<span>Missions</span><i class="badge" id="mBadge"></i></button>
@@ -212,7 +212,7 @@ export class UI {
     $('#hXp').style.width = `${Math.min(100, s.xp / (s.level * 100) * 100)}%`; $('#hXpT').textContent = `${Math.floor(s.xp)} / ${s.level * 100}`;
     for (const r of ['gold', 'bloom', 'timber', 'stone', 'grain', 'ancestral', 'gems']) {
       const v = s.resources[r] || 0; $(`#r_${r}`).textContent = fmt(v);
-      const c = $(`#c_${r}`); if (c) c.style.width = `${Math.min(100, v / capFor(s, r) * 100)}%`;
+      const cap = capFor(s, r); const c = $(`#c_${r}`); if (c) c.style.width = `${Math.min(100, v / cap * 100)}%`; const ce = $(`#m_${r}`); if (ce) ce.textContent = `/ ${fmt(cap)}`;
     }
     $('#hBuild').textContent = `${g.buildersBusy()}/${g.builders()}`;
     $('#hTrain').textContent = `${Math.min(s.training.length, g.trainers())}/${g.trainers()}`;
@@ -282,7 +282,7 @@ export class UI {
     const cats = [['economy', 'Economy'], ['military', 'Military'], ['defence', 'Defence'], ['spiritual', 'Spiritual & Cultural']];
     const render = () => cats.map(([c, label]) => `<h3>${label}</h3><div class="cards">${BUILD_ORDER.filter(t => BUILDINGS[t].cat === c).map(t => {
       const d = BUILDINGS[t], have = g.countOf(t), max = g.maxOf(t), locked = g.hall() < d.unlock;
-      return `<button class="card ${locked || have >= max ? 'dim' : ''}" data-b="${t}"><div class="thumb t-${t}"></div><b>${d.name}</b><small>${locked ? `Unlocks at Chief's Hall ${d.unlock}` : `Built ${have}/${max}`}</small><div class="costs">${this.costHTML(d.cost[0])}</div><small class="muted">${fmtTime(d.time[0])}</small></button>`;
+      return `<button class="card ${locked || have >= max ? 'dim' : ''}" data-b="${t}"><div class="thumb t-${t}"></div><b>${d.name}</b><p class="cdesc">${d.desc}</p><ul class="perks">${(d.perks || []).slice(0, 2).map(x => `<li>${x}</li>`).join('')}</ul><small>${locked ? `Unlocks at Chief's Hall ${d.unlock}` : `Built ${have}/${max}`}</small><div class="costs">${this.costHTML(d.cost[0])}</div><small class="muted">${fmtTime(d.time[0])}</small></button>`;
     }).join('')}</div>`).join('') + `<h3>Fortifications</h3><p class="muted">Your settlement is enclosed by a perimeter wall with a working gate. Tap any wall section to upgrade it, or upgrade a whole ring at once.</p>
       <div class="actions"><button class="btn" data-a="walls">Upgrade walls…</button><button class="btn" data-a="expand">Expand territory…</button></div>`;
     const p = this.openPanel('Build / Shop', `<div id="shopBody">${render()}</div>`, { wide: true });
@@ -324,14 +324,14 @@ export class UI {
       if (def.prod) rows += stat('Production', `${def.prod.rate[L - 1]}/min`, `${def.prod.rate[nxt - 1]}/min`) + stat('Storage', def.prod.store[L - 1], def.prod.store[nxt - 1]);
       if (def.capacity) rows += stat('Capacity', fmt(def.capacity[L - 1]), fmt(def.capacity[nxt - 1]));
       if (def.army) rows += stat('Army capacity', def.army[L - 1], def.army[nxt - 1]);
-      if (def.defense) rows += stat('Damage', def.defense.dmg[L - 1], def.defense.dmg[nxt - 1]) + stat('Range', def.defense.range[L - 1], def.defense.range[nxt - 1]);
+      if (def.defense) { const D = def.defense, dps = i => Math.round(D.dmg[i] / D.cd[i]); rows += stat('Weapon', D.weapon[L - 1], D.weapon[nxt - 1]) + stat('Damage / second', dps(L - 1), dps(nxt - 1)) + stat('Range', D.range[L - 1], D.range[nxt - 1]); }
       if (def.aura) rows += stat('Healing /s', def.aura.hps[L - 1], def.aura.hps[nxt - 1]);
       if (def.rate) rows += stat('Trade rate', `${def.rate[L - 1] * 100}%`, `${def.rate[nxt - 1] * 100}%`);
       if (b.type === 'barracks') rows += `<tr><td>Unlocks</td><td colspan="2">${UNIT_ORDER.filter(u => UNITS[u].barracks === L + 1).map(u => UNITS[u].name).join(', ') || '—'}</td></tr>`;
       const block = g.upgradeBlock(b);
       const levels = [1, 2, 3, 4].map(i => `<span class="lvdot ${i <= b.level ? 'on' : ''}">${ROMAN[i - 1]}</span>`).join('');
       return `<div class="bpanel"><div class="bthumb">${this.thumbSVG(b.type)}<div class="lvdots">${levels}</div></div><div>
-        <p>${def.desc}</p><table class="stats"><tr><th></th><th>Now</th><th>Next level</th></tr>${rows}</table>
+        <p>${def.desc}</p><ul class="perks">${(def.perks || []).map(x => `<li>${x}</li>`).join('')}</ul><table class="stats"><tr><th></th><th>Now</th><th>Next level</th></tr>${rows}</table>
         ${b.upgradeEnd ? `<p class="good">${b.level === 0 ? 'Under construction' : `Upgrading to level ${b.level + 1}`} — ${fmtTime((b.upgradeEnd - Date.now()) / 1000)} left</p><div class="actions"><button class="btn gem" data-a="speed">Finish now ${this.icon('gems')}${g.speedCost(b)}</button></div>`
           : b.level >= MAX_LEVEL ? '<p class="good">Maximum level reached.</p>'
           : `<div class="upbox"><div>Upgrade to level ${b.level + 1}: ${this.costHTML(g.upgradeCost(b))} · ${fmtTime(def.time[b.level])}</div><button class="btn gold" data-a="up" ${block ? 'disabled' : ''}>Upgrade</button>${block ? `<small class="warn">${block}</small>` : ''}</div>`}
@@ -459,6 +459,7 @@ export class UI {
       <div class="binfo panel-wood" id="bInfo"></div>
       <div class="bscore panel-wood" id="bScore"></div>
       <div class="babil" id="bAbil"></div>
+      <div class="bcmd panel-wood" id="bCmd"></div>
       ${kind === 'raid' ? '<div class="bdeploy" id="bDeploy"></div>' : ''}
       <div class="bbtns">${kind === 'raid' ? '<button class="btn red" data-a="end">End Battle</button><button class="btn" data-a="next" id="bNext">Next opponent ▶</button>' : ''}</div>
     </div>`);
@@ -470,8 +471,17 @@ export class UI {
         if (ABILITIES[id].target) { this.armedAbility = this.armedAbility === id ? null : id; if (this.armedAbility) this.toast(`Tap the battlefield to unleash ${ABILITIES[id].name}`, ''); this.refreshBattleHUD(); }
         else g.useAbility(id);
       }
+      const c = e.target.closest('[data-c]')?.dataset.c;
+      if (c) {
+        this.click(); this.armedAbility = null;
+        if (c === 'attack') { g.moveArmed = false; g.orderAttack(); }
+        if (c === 'walls') { g.moveArmed = false; g.orderHoldWalls(); }
+        if (c === 'move') { g.moveArmed = !g.moveArmed; if (g.moveArmed) this.toast('Tap the ground where your warriors should go', ''); }
+        if (c === 'all') g.clearSelection();
+        this.refreshBattleHUD();
+      }
       const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'end') { if (g.mode === 'raidScout' || confirm('End the battle now?')) g.surrender(); }
+      if (a === 'end') { const btn = e.target.closest('[data-a]'); if (g.mode === 'raidScout' || this.confirmTap(btn, 'Tap again to end')) g.surrender(); }
       if (a === 'next') g.nextOpponent();
     });
     this.root.appendChild(el);
@@ -479,6 +489,13 @@ export class UI {
     if (kind === 'raid') { const first = UNIT_ORDER.find(u => this.game.raid.avail[u] > 0); this.deploySel = first; }
     this.armedAbility = null;
     this.refreshBattleHUD();
+  }
+  // in-game "tap twice" confirmation (browser confirm dialogs are blocked in some hosts)
+  confirmTap(btn, msg) {
+    if (btn.dataset.armed) { delete btn.dataset.armed; return true; }
+    const old = btn.innerHTML; btn.dataset.armed = '1'; btn.innerHTML = msg; btn.classList.add('confirming');
+    setTimeout(() => { if (btn.isConnected && btn.dataset.armed) { delete btn.dataset.armed; btn.innerHTML = old; btn.classList.remove('confirming'); } }, 3000);
+    return false;
   }
   hideBattleHUD() { $('#bhud')?.remove(); this.bhud = null; this.hud?.classList.remove('in-battle'); this.armedAbility = null; }
   refreshBattleHUD() {
@@ -492,7 +509,18 @@ export class UI {
       const loot = {}; for (const st of b.structures) if (!st.dead && st.loot) for (const [k, v] of Object.entries(st.loot)) loot[k] = (loot[k] || 0) + v;
       const defs = b.structures.filter(s => s.defense && !s.dead).length;
       $('#bInfo').innerHTML = `<b>${g.raid.params.name}</b><small>${g.raid.params.army ? ARMIES[g.raid.params.army].force : g.raid.base.faction === 'colonial' ? 'Colonial expedition' : 'Raider camp'} · threat ${g.raid.params.d + 1}</small><div>Available loot: ${this.costHTML(loot, false)}</div><small>${defs} defensive structures · ${b.units.filter(u => u.team === 'enemy' && !u.dead).length} defenders</small>`;
-    } else {
+    }
+    // commands for your warriors
+    const cmd = $('#bCmd');
+    const canCmd = !raid ? g.mode === 'defence' : g.mode === 'raid' && g.myWarriors().length > 0;
+    cmd.style.display = canCmd ? '' : 'none';
+    if (canCmd) {
+      const sel = g.myWarriors().filter(u => g.selectedUnits?.has(u.id)).length;
+      cmd.innerHTML = `<div class="ctitle">Command: <b>${sel ? `${sel} selected` : 'all warriors'}</b></div>
+        <div class="crow"><button class="ccmd" data-c="attack">Attack</button>${raid ? '' : '<button class="ccmd" data-c="walls">Hold walls</button>'}<button class="ccmd ${g.moveArmed ? 'on' : ''}" data-c="move">Move to…</button>${sel ? '<button class="ccmd" data-c="all">Clear</button>' : ''}</div>
+        <small>${raid ? 'Tap “Move to…”, then tap your warriors to pick them or the ground to send them.' : 'Tap your warriors to pick them, then tap the ground to send them.'}</small>`;
+    }
+    if (!raid) {
       const di = g.defenceInfo;
       $('#bInfo').innerHTML = `<b>Invasion — wave ${di.wave}</b><small>${di.army ? ARMIES[di.army].force : di.faction === 'colonial' ? 'Colonial expeditionary force' : 'Frontier raiders'}</small><div>Attackers left: <b>${b.aliveCount('enemy')}</b> · Defenders: <b>${b.aliveCount('player')}</b></div>`;
     }

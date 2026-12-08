@@ -26,6 +26,7 @@ export const BUILDINGS = {
   chief_hall: {
     name: "Chief's Hall", cat: 'leadership', size: 4, max: [1, 1, 1, 1], unlock: 1,
     desc: 'Heart of your kingdom. Its level unlocks new buildings, stronger walls, warriors and territory.',
+    perks: ['Higher levels unlock new buildings and more of each', 'Unlocks stronger walls and bigger territory', 'Losing it in an invasion costs you more resources'],
     hp: [1600, 2400, 3400, 4800],
     cost: [{}, { gold: 500, timber: 500 }, { gold: 1800, timber: 1400, stone: 700 }, { gold: 4500, timber: 3500, stone: 2200, ancestral: 40 }],
     time: [0, 30, 75, 150],
@@ -33,6 +34,7 @@ export const BUILDINGS = {
   house: {
     name: 'Village House', cat: 'economy', size: 2, max: [3, 5, 7, 9], unlock: 1,
     desc: 'Homes for your people. Families pay a small tribute of gold and add to army capacity.',
+    perks: ['Produces gold from family tribute', 'More homes make your village grow and look alive'],
     hp: [300, 420, 560, 720],
     cost: [{ timber: 60 }, { gold: 80, timber: 120 }, { gold: 250, timber: 250, stone: 120 }, { gold: 600, timber: 500, stone: 350 }],
     time: [4, 10, 25, 45],
@@ -41,6 +43,7 @@ export const BUILDINGS = {
   gold_mine: {
     name: 'Gold Mine', cat: 'economy', size: 3, max: [1, 2, 3, 4], unlock: 1,
     desc: 'Miners work the reef for gold, used for construction, trade and training.',
+    perks: ['Main source of gold', 'Gold pays for buildings, upgrades and training'],
     hp: [450, 620, 820, 1050],
     cost: [{ timber: 150 }, { gold: 150, timber: 250 }, { gold: 450, timber: 500, stone: 250 }, { gold: 1100, timber: 900, stone: 600 }],
     time: [6, 15, 35, 70], prod: { res: 'gold', rate: [45, 70, 105, 150], store: [450, 800, 1300, 2000] },
@@ -48,6 +51,7 @@ export const BUILDINGS = {
   farm: {
     name: 'Grain Farm', cat: 'economy', size: 3, max: [2, 3, 4, 5], unlock: 1,
     desc: 'Sorghum and millet fields. Grain feeds and trains your warriors.',
+    perks: ['Produces grain', 'Grain is needed to train every warrior'],
     hp: [350, 480, 640, 820],
     cost: [{ gold: 100, timber: 80 }, { gold: 200, timber: 200 }, { gold: 450, timber: 400, stone: 150 }, { gold: 1000, timber: 800, stone: 400 }],
     time: [6, 15, 35, 70], prod: { res: 'grain', rate: [40, 65, 95, 140], store: [400, 750, 1200, 1800] },
@@ -55,6 +59,7 @@ export const BUILDINGS = {
   timber_yard: {
     name: 'Timber Yard', cat: 'economy', size: 3, max: [1, 2, 3, 4], unlock: 1,
     desc: 'Woodcutters bring timber for buildings, weapons and palisades.',
+    perks: ['Produces timber', 'Timber is used in almost every building and palisade'],
     hp: [380, 520, 700, 900],
     cost: [{ gold: 120 }, { gold: 250, timber: 100 }, { gold: 550, timber: 300, stone: 200 }, { gold: 1200, timber: 600, stone: 500 }],
     time: [6, 15, 35, 70], prod: { res: 'timber', rate: [45, 70, 105, 150], store: [450, 800, 1300, 2000] },
@@ -62,6 +67,7 @@ export const BUILDINGS = {
   quarry: {
     name: 'Stone Quarry', cat: 'economy', size: 3, max: [1, 1, 2, 3], unlock: 1,
     desc: 'Granite is split and dressed into blocks for advanced buildings and walls.',
+    perks: ['Produces stone', 'Stone is needed for level 3+ upgrades, stone walls and towers'],
     hp: [500, 700, 950, 1250],
     cost: [{ gold: 200, timber: 200 }, { gold: 400, timber: 400 }, { gold: 900, timber: 700, stone: 200 }, { gold: 1800, timber: 1300, stone: 600 }],
     time: [8, 20, 45, 90], prod: { res: 'stone', rate: [22, 36, 55, 80], store: [250, 450, 750, 1200] },
@@ -69,6 +75,7 @@ export const BUILDINGS = {
   bloom_garden: {
     name: 'Emerald Bloom Garden', cat: 'spiritual', size: 3, max: [0, 1, 2, 2], unlock: 2,
     desc: 'Cultivates the Emerald Bloom, a fictional sacred flower used for healing and advanced upgrades.',
+    perks: ['Produces Emerald Bloom', 'Bloom powers Emerald Healing and high-level upgrades'],
     hp: [400, 560, 760, 1000],
     cost: [{ gold: 600, timber: 400 }, { gold: 900, timber: 700, stone: 300 }, { gold: 1800, timber: 1200, stone: 700 }, { gold: 3500, timber: 2200, stone: 1400, ancestral: 20 }],
     time: [15, 30, 60, 120], prod: { res: 'bloom', rate: [10, 16, 24, 34], store: [120, 220, 360, 520] },
@@ -76,6 +83,7 @@ export const BUILDINGS = {
   shrine: {
     name: 'Ancestral Shrine', cat: 'spiritual', size: 3, max: [0, 1, 1, 1], unlock: 2,
     desc: 'Gathers Ancestral Stones and unlocks fictional Ancestral Abilities for battle.',
+    perks: ['Produces Ancestral Stones', 'Unlocks Ancestral Abilities in battle'],
     hp: [700, 950, 1250, 1600],
     cost: [{ gold: 800, timber: 600, stone: 300 }, { gold: 1500, stone: 800, bloom: 100 }, { gold: 3000, stone: 1600, bloom: 250 }, { gold: 6000, stone: 3000, bloom: 500, ancestral: 40 }],
     time: [20, 45, 90, 160], prod: { res: 'ancestral', rate: [1, 1.8, 2.8, 4], store: [15, 30, 50, 80] },
@@ -83,6 +91,7 @@ export const BUILDINGS = {
   storehouse: {
     name: 'Storehouse', cat: 'economy', size: 3, max: [1, 2, 2, 3], unlock: 1,
     desc: 'Raised granaries that protect your resources and raise storage limits.',
+    perks: ['Raises the storage limit of every resource', 'Upgrade it when your resource bars are full'],
     hp: [600, 820, 1100, 1450],
     cost: [{ gold: 250, timber: 250 }, { gold: 500, timber: 500 }, { gold: 1100, timber: 1000, stone: 400 }, { gold: 2400, timber: 2000, stone: 1000 }],
     time: [8, 20, 45, 90], capacity: [3000, 6000, 11000, 18000],
@@ -90,6 +99,7 @@ export const BUILDINGS = {
   marketplace: {
     name: 'Marketplace', cat: 'economy', size: 3, max: [0, 1, 1, 1], unlock: 2,
     desc: 'Traders exchange goods. Better markets give better rates.',
+    perks: ['Trade surplus resources for the ones you lack', 'Better rates at higher levels'],
     hp: [500, 700, 900, 1200],
     cost: [{ gold: 500, timber: 500 }, { gold: 900, timber: 900, stone: 300 }, { gold: 1800, timber: 1500, stone: 800 }, { gold: 3500, timber: 2800, stone: 1600 }],
     time: [12, 30, 60, 120], rate: [0.4, 0.5, 0.6, 0.7],
@@ -97,20 +107,23 @@ export const BUILDINGS = {
   barracks: {
     name: 'Warrior Barracks', cat: 'military', size: 3, max: [1, 2, 2, 3], unlock: 1,
     desc: 'Trains warriors. Each level unlocks new warrior classes and raises army capacity.',
+    perks: ['Trains warriors and raises army capacity', 'Each level unlocks new warrior classes', 'Defenders come out of here during invasions'],
     hp: [550, 760, 1000, 1300],
     cost: [{ gold: 200, timber: 200 }, { gold: 450, timber: 450 }, { gold: 1100, timber: 900, stone: 500 }, { gold: 2600, timber: 2000, stone: 1200, bloom: 150 }],
     time: [8, 20, 50, 100], army: [12, 20, 30, 42],
   },
   watchtower: {
     name: 'Watchtower', cat: 'defence', size: 2, max: [2, 3, 4, 6], unlock: 1,
-    desc: 'Archers on the tower fire on any attacker in range.',
+    desc: 'A lookout tower that defends your village on its own. Its weapon gets heavier as you upgrade it.',
+    perks: ['Fires automatically at attackers in range', 'Levels 1–2: archers · Level 3: cannon (hits groups) · Level 4: Gatling gun (rapid fire)', 'Place near the gate and walls'],
     hp: [450, 650, 900, 1200],
     cost: [{ gold: 150, timber: 200 }, { gold: 350, timber: 350 }, { gold: 800, timber: 600, stone: 400 }, { gold: 1800, timber: 1200, stone: 1000 }],
-    time: [6, 15, 40, 80], defense: { range: [7, 7.5, 8, 8.6], dmg: [12, 18, 26, 36], cd: 1.0, proj: 'arrow' },
+    time: [6, 15, 40, 80], defense: { range: [8, 8.5, 9, 10], dmg: [13, 13, 34, 9], cd: [1.0, 0.5, 2.2, 0.16], proj: ['arrow', 'arrow', 'cannon', 'bullet'], splash: [0, 0, 1.7, 0], weapon: ['Archer', 'Two archers', 'Cannon', 'Gatling gun'] },
   },
   healing_hut: {
     name: 'Healing Hut', cat: 'spiritual', size: 2, max: [0, 1, 1, 2], unlock: 2,
     desc: 'Herbalists restore nearby defenders during invasions.',
+    perks: ['Heals your warriors standing nearby during battles', 'Keep it close to the walls where fighting happens'],
     hp: [350, 480, 640, 820],
     cost: [{ gold: 400, timber: 300, bloom: 30 }, { gold: 700, timber: 600, bloom: 80 }, { gold: 1500, stone: 500, bloom: 160 }, { gold: 3000, stone: 1200, bloom: 300 }],
     time: [10, 25, 55, 110], aura: { range: [6, 6.5, 7, 8], hps: [5, 8, 12, 17] },

@@ -121,6 +121,16 @@ function tap(x, y) {
       ui.refreshBattleHUD();
       return;
     }
+    if (m === 'defence' || m === 'raid') {
+      const nothingToDeploy = m === 'raid' && !Object.values(game.raid.avail).some(v => v > 0);
+      const commanding = m === 'defence' || game.moveArmed || game.selectedUnits?.size || nothingToDeploy;
+      if (commanding) {
+        const u = game.pickUnitAt(x, y);
+        if (u) { game.selectUnit(u); return; }
+        if (game.moveArmed || game.selectedUnits?.size) { const p = world.groundPoint(x, y); if (p) { game.orderMove(p); game.moveArmed = false; ui.refreshBattleHUD(); } }
+        return;
+      }
+    }
     if (m !== 'defence') deployAt(x, y);
     return;
   }

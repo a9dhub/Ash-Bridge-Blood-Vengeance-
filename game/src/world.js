@@ -286,7 +286,7 @@ export class FX {
     this.goldMat = new THREE.SpriteMaterial({ map: getTex('radial'), color: 0xffd060, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.mistMat = new THREE.SpriteMaterial({ map: getTex('smoke'), color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.35 });
     this.dustMat = new THREE.SpriteMaterial({ map: getTex('smoke'), color: 0xc8a070, transparent: true, depthWrite: false, opacity: 0.6 });
-    this.arrowGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.7, 4); this.arrowGeo.rotateX(Math.PI / 2);
+    this.arrowGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.95, 4); this.arrowGeo.rotateX(Math.PI / 2);
     this.arrowMat = new THREE.MeshBasicMaterial({ color: 0x3a2412 });
     this.bulletMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
     this.orbMat = new THREE.MeshBasicMaterial({ color: 0x9ff0ff });

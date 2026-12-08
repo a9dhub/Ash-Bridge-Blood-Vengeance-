@@ -158,7 +158,7 @@ button { font-family: inherit; cursor: pointer; }
 .toast.out { opacity: 0; transform: translateY(-10px); }
 
 /* shop cards */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px; }
 .card { padding: 10px 8px; border-radius: 12px; border: 2px solid #8a5428; background: linear-gradient(180deg, #fff6df, #f0d9a8); color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; box-shadow: 0 3px 0 #8a5428; }
 .card:hover { filter: brightness(1.05); } .card.dim { opacity: .55; } .card small { color: #7a5a3a; font-size: 11px; }
 .thumb { width: 74px; height: 74px; border-radius: 12px; background: radial-gradient(#9bc45a, #5f8a2a); border: 2px solid #4a2a14; padding: 4px; }
@@ -228,3 +228,25 @@ button { font-family: inherit; cursor: pointer; }
   .ability { width: 70px; min-height: 70px; font-size: 9px; } .dcard { width: 66px; height: 66px; }
   .selbar { bottom: 122px; } .cbtn { min-width: 58px; min-height: 58px; font-size: 18px; }
 }
+
+/* building info in shop and panels */
+.card .cdesc { margin: 0; font-size: 11.5px; line-height: 1.3; color: #4a3220; }
+.perks { margin: 2px 0 4px; padding: 0; list-style: none; text-align: left; font-size: 11.5px; line-height: 1.3; color: #2f5a1e; }
+.perks li { padding-left: 14px; position: relative; margin: 2px 0; }
+.perks li::before { content: '✔'; position: absolute; left: 0; color: #2e8b3a; font-weight: 900; }
+.bpanel .perks { font-size: 13.5px; }
+.rbar b em { font-style: normal; font-size: 11px; color: #c9b48a; margin-left: 3px; font-weight: 600; }
+.cards .card { justify-content: flex-start; }
+/* producer storage meter above buildings */
+.blabel .stock { width: 56px; height: 7px; margin: 3px auto 0; border-radius: 4px; background: rgba(20,10,4,.85); border: 1px solid #000; overflow: hidden; }
+.blabel .stock i { display: block; height: 100%; }
+
+/* battle commands */
+.bcmd { position: absolute; left: 12px; top: 210px; padding: 10px 12px; max-width: 300px; display: flex; flex-direction: column; gap: 6px; }
+.bcmd .ctitle { font-size: 13px; color: #e8d2a0; } .bcmd .ctitle b { color: #fff; }
+.bcmd .crow { display: flex; flex-wrap: wrap; gap: 6px; }
+.ccmd { min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 2px solid #1d0e05; font-weight: 800; font-size: 14px; color: #2a1408; background: linear-gradient(180deg, #ffe08a, #d29a2a); box-shadow: 0 3px 0 #6a3a10; }
+.ccmd.on { background: linear-gradient(180deg, #9cf07a, #3aa83a); color: #0f2a08; box-shadow: 0 0 0 3px #fff, 0 3px 0 #1d5a1a; }
+.bcmd small { font-size: 11px; color: #e8d2a0; line-height: 1.3; }
+.btn.confirming { background: linear-gradient(180deg, #ff7a5a, #b8281a) !important; color: #fff !important; }
+@media (max-width: 760px) { .bcmd { top: auto; bottom: 120px; max-width: 60vw; } .ccmd { min-height: 40px; padding: 4px 9px; font-size: 12px; } }
