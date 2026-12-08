@@ -4,6 +4,7 @@ import { BUILDINGS, UNITS, UNIT_ORDER, UNIT_UPGRADE, UNIT_UPGRADE_TIME, WALL, AB
 import { save, newId, capFor, armyCapacity, wallMaxHp, buildingMaxHp, makeWalls, territoryBounds } from './state.js';
 import { Village } from './village.js';
 import { Battle, rectDist } from './battle.js';
+import { ARMIES, ARMY_ORDER } from './models/units.js';
 import { generateBase, createEnemyBase, swapToRubble, swapToDamaged, ENEMY_BUILDINGS } from './raid.js';
 
 const now = () => Date.now();
@@ -379,7 +380,7 @@ export class Game {
     }
     if (w >= 5 && w % 3 === 2) list.push(colonial ? 'col_officer' : 'raider_warlord');
     if (w >= 6 && !colonial && w % 3 !== 2) list.push('raider_warlord');
-    return { list, faction: colonial ? 'colonial' : 'raider', mult: 1 + w * 0.12 };
+    return { list, faction: colonial ? 'colonial' : 'raider', army: colonial ? ARMY_ORDER[(Math.floor(w / 2) + 2) % 3] : null, mult: 1 + w * 0.12 };
   }
   freeCellNear(cx, cz, grid) {
     for (let r = 0; r < 8; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
@@ -396,7 +397,7 @@ export class Game {
     const wave = this.waveComposition(s.invasion.wave);
     this.village.setArmyVisible(false);
     const b = this.battle = new Battle({
-      world: this.world, mode: 'defence', structures: this.villageStructures(), attackerTeam: 'enemy', duration: 180,
+      world: this.world, mode: 'defence', structures: this.villageStructures(), attackerTeam: 'enemy', duration: 180, army: wave.army,
       sfx: n => this.sfx(n),
       onStructureDestroyed: st => this.onVillageStructureDestroyed(st),
       onStructureHit: st => { if (st.kind === 'wall' && !st.damagedShown && st.hp < st.maxHp * 0.5 && st.hp > 0) { st.damagedShown = true; st.ref.hp = st.hp; this.village.refreshWall(st.ref); } },
@@ -425,7 +426,8 @@ export class Game {
       const px = dx / len * R + (Math.random() - 0.5) * 6 * (dz ? 1 : 0.3), pz = dz / len * R + (Math.random() - 0.5) * 6 * (dx ? 1 : 0.3);
       b.spawnQueue.push({ type, team: 'enemy', x: Math.max(-31, Math.min(31, px)), z: Math.max(-31, Math.min(31, pz)), level: 1, role: 'attacker', mult: wave.mult, t: 0.5 + idx * 0.55 });
     });
-    this.defenceInfo = { wave: s.invasion.wave + 1, faction: wave.faction, total: wave.list.length };
+    this.lastArmy = wave.army;
+    this.defenceInfo = { wave: s.invasion.wave + 1, faction: wave.faction, army: wave.army, total: wave.list.length };
     this.battleT = 180; this.armyAtStart = { ...s.army };
     this.abilityCd = {};
     this.world.focus(0, 6, 66);
@@ -510,12 +512,15 @@ export class Game {
     let params;
     if (opts.stage != null) { const c = CAMPAIGN[opts.stage]; params = { faction: c.faction, d: c.d, seed: opts.stage + 11, name: c.name, stage: opts.stage }; }
     else { const d = Math.max(1, Math.round(this.hall() * 1.4 + Math.random() * 1.5 - 0.5)); params = { faction: Math.random() < 0.5 ? 'colonial' : 'raider', d, seed: Math.floor(Math.random() * 1e6), name: null, stage: null }; params.name = params.faction === 'colonial' ? 'Expedition Outpost' : 'Raider Camp'; }
+    params.army = params.faction === 'colonial' ? (params.stage != null ? ARMY_ORDER[params.stage % 3] : ARMY_ORDER[Math.floor(Math.random() * 3)]) : null;
+    if (params.army && params.stage == null) params.name = `${ARMIES[params.army].name} Outpost`;
     const base = generateBase(params);
+    this.lastArmy = params.army;
     const { group, structures } = createEnemyBase(base);
     this.village.root.visible = false; this.village.setArmyVisible(false); this.village.ring.visible = false;
     this.world.groups.village.add(group);
     const b = this.battle = new Battle({
-      world: this.world, mode: 'raid', structures, attackerTeam: 'player', duration: 180, sfx: n => this.sfx(n),
+      world: this.world, mode: 'raid', structures, attackerTeam: 'player', duration: 180, army: params.army, sfx: n => this.sfx(n),
       onStructureDestroyed: st => swapToRubble(st, group),
       onStructureHit: st => swapToDamaged(st, group, base.faction),
     });

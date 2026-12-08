@@ -36,5 +36,5 @@ export const CODEX = [
   { id: 'spiritcaller', tag: 'fiction', cat: 'Game World', title: 'The Spirit Caller and Ancestral Healer',
     text: 'GAME FICTION. These warrior classes are fantasy roles. Real healers, diviners and spiritual leaders across Africa hold diverse, living traditions that the game does not attempt to reproduce.' },
   { id: 'enemies', tag: 'fiction', cat: 'Game World', title: 'The Expedition and the Raiders',
-    text: 'GAME FICTION. The "colonial expedition" and the "frontier raiders" are fictional factions. They represent the historical threat of conquest in general terms and are not meant to target any present-day nationality or ethnic group.' },
+    text: 'GAME FICTION, BASED ON HISTORY. The colonial invaders are modelled on the British, French and German armies that conquered much of Africa in the late 1800s, after the Berlin Conference of 1884–85. Their uniforms (British red coats and pith helmets, French blue coats, red trousers and kepis, German spiked Pickelhaube helmets) follow that era. The battles, commanders and camps in the game are invented. The frontier raiders are a wholly fictional faction. The game portrays the colonial armies of that period, not the people of these countries today.' },
 ];

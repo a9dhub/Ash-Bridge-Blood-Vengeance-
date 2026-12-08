@@ -46,7 +46,7 @@ export class Battle {
   spawn(type, team, x, z, level = 1, role = 'attacker', mult = 1) {
     const def = UNITS[type] || ENEMIES[type];
     const lm = 1 + 0.18 * (level - 1);
-    const model = createUnitModel(type, level);
+    const model = createUnitModel(type, level, { army: this.army });
     model.root.position.set(x, 0, z);
     const blob = new THREE.Mesh(blobGeo(), blobMat()); blob.scale.setScalar(type === 'elephant' ? 2.4 : 0.9); blob.position.y = 0.03; model.root.add(blob);
     this.world.groups.units.add(model.root);

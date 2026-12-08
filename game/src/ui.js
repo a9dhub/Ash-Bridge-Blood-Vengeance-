@@ -5,7 +5,7 @@ import { SLOTS, slotInfo, lastSlot, load, newGameState, deleteSlot, save, capFor
 import { ICONS, EMBLEM_SVG } from './icons.js';
 import { CODEX } from './codex.js';
 import { fmtTime } from './village.js';
-import { createUnitModel } from './models/units.js';
+import { createUnitModel, ARMIES } from './models/units.js';
 import { ENEMY_BUILDINGS } from './raid.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -491,10 +491,10 @@ export class UI {
       const nb = $('#bNext'); if (nb) nb.style.display = g.mode === 'raidScout' && g.raid.params.stage == null ? '' : 'none';
       const loot = {}; for (const st of b.structures) if (!st.dead && st.loot) for (const [k, v] of Object.entries(st.loot)) loot[k] = (loot[k] || 0) + v;
       const defs = b.structures.filter(s => s.defense && !s.dead).length;
-      $('#bInfo').innerHTML = `<b>${g.raid.params.name}</b><small>${g.raid.base.faction === 'colonial' ? 'Colonial expedition' : 'Raider camp'} · threat ${g.raid.params.d + 1}</small><div>Available loot: ${this.costHTML(loot, false)}</div><small>${defs} defensive structures · ${b.units.filter(u => u.team === 'enemy' && !u.dead).length} defenders</small>`;
+      $('#bInfo').innerHTML = `<b>${g.raid.params.name}</b><small>${g.raid.params.army ? ARMIES[g.raid.params.army].force : g.raid.base.faction === 'colonial' ? 'Colonial expedition' : 'Raider camp'} · threat ${g.raid.params.d + 1}</small><div>Available loot: ${this.costHTML(loot, false)}</div><small>${defs} defensive structures · ${b.units.filter(u => u.team === 'enemy' && !u.dead).length} defenders</small>`;
     } else {
       const di = g.defenceInfo;
-      $('#bInfo').innerHTML = `<b>Invasion — wave ${di.wave}</b><small>${di.faction === 'colonial' ? 'Colonial expeditionary force' : 'Frontier raiders'}</small><div>Attackers left: <b>${b.aliveCount('enemy')}</b> · Defenders: <b>${b.aliveCount('player')}</b></div>`;
+      $('#bInfo').innerHTML = `<b>Invasion — wave ${di.wave}</b><small>${di.army ? ARMIES[di.army].force : di.faction === 'colonial' ? 'Colonial expeditionary force' : 'Frontier raiders'}</small><div>Attackers left: <b>${b.aliveCount('enemy')}</b> · Defenders: <b>${b.aliveCount('player')}</b></div>`;
     }
   }
   tickBattleHUD() {
@@ -516,7 +516,8 @@ export class UI {
   showResult(r) {
     const g = this.game;
     const list = o => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${v} ${(UNITS[k] || { name: k }).name}`).join(', ') || 'none';
-    const elist = o => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${v} ${k.replace('col_', 'Colonial ').replace('raider_', 'Raider ').replace('_', ' ')}`).join(', ') || 'none';
+    const army = ARMIES[this.game.battle?.army || this.game.lastArmy];
+    const elist = o => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${v} ${army?.roles[k] ? army.roles[k].label + (v > 1 ? 's' : '') : k.replace('col_', 'Colonial ').replace('raider_', 'Raider ').replace('_', ' ')}`).join(', ') || 'none';
     let body;
     if (r.type === 'raid') {
       body = `<div class="result ${r.stars ? 'win' : 'lose'}"><div class="stars huge">${[0, 1, 2].map(k => `<i class="${k < r.stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</div>

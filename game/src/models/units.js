@@ -31,6 +31,43 @@ const LOOK = {
   col_officer: { coat: 0x1f2a4a, pants: 0xe8e2d0, weapon: 'sword', head: 'officer', enemy: true, colonial: true, big: 1.25, skin: 'pale' },
 };
 
+// Colonial armies of the late 19th century. Each invasion wave or enemy camp belongs to one of them.
+export const ARMIES = {
+  british: {
+    name: 'British', force: 'British expeditionary force',
+    roles: {
+      col_infantry: { label: 'British Redcoat', coat: 0xa8231c, pants: 0x1d2436, facing: 0x1d2a5a, head: 'pith', hat: 0xeee6d2, belts: 0xf0ebdc },
+      col_marksman: { label: 'British Rifleman', coat: 0xa89466, pants: 0x8c7a52, facing: 0x6d5f3c, head: 'pith', hat: 0xc8b58a, belts: 0x6b4a2a },
+      col_engineer: { label: 'Royal Engineer', coat: 0xa8231c, pants: 0x1d2436, facing: 0x1d2a5a, head: 'forage', hat: 0x1d2436, belts: 0xf0ebdc },
+      col_officer: { label: 'British Officer', coat: 0xc0281e, pants: 0x1d2436, facing: 0x1d2a5a, head: 'pithSpike', hat: 0xf4eedf, belts: 0xd4a017, gold: true },
+    },
+  },
+  french: {
+    name: 'French', force: 'French colonial column',
+    roles: {
+      col_infantry: { label: 'French Line Infantry', coat: 0x24356f, pants: 0xb3261e, facing: 0xb3261e, head: 'kepi', hat: 0xb3261e, band: 0x24356f, belts: 0x2a1d14 },
+      col_marksman: { label: 'French Chasseur', coat: 0x2b3a5c, pants: 0x6c7584, facing: 0xe0c040, head: 'kepi', hat: 0x2b3a5c, band: 0x2b3a5c, belts: 0x2a1d14 },
+      col_engineer: { label: 'French Sapper', coat: 0x1f2a4a, pants: 0x1f2a4a, facing: 0xb3261e, head: 'kepi', hat: 0x1f2a4a, band: 0xb3261e, belts: 0x2a1d14 },
+      col_officer: { label: 'French Officer', coat: 0x1c2a58, pants: 0xb3261e, facing: 0xd4a017, head: 'kepi', hat: 0xb3261e, band: 0x1c2a58, belts: 0xd4a017, gold: true },
+    },
+  },
+  german: {
+    name: 'German', force: 'German imperial expedition',
+    roles: {
+      col_infantry: { label: 'German Infantry', coat: 0x2c3a56, pants: 0x26282c, facing: 0xb3261e, head: 'pickel', hat: 0x1a1a1a, belts: 0x1a1a1a },
+      col_marksman: { label: 'German Jäger', coat: 0x3a5238, pants: 0x34383a, facing: 0x2a3a2a, head: 'shako', hat: 0x1a1a1a, belts: 0x1a1a1a },
+      col_engineer: { label: 'German Pioneer', coat: 0x2c3a56, pants: 0x26282c, facing: 0x1a1a1a, head: 'feldmuetze', hat: 0x2c3a56, band: 0xb3261e, belts: 0x1a1a1a },
+      col_officer: { label: 'German Officer', coat: 0x22304c, pants: 0x26282c, facing: 0xb3261e, head: 'pickel', hat: 0x1a1a1a, belts: 0xc0c0c0, gold: true },
+    },
+  },
+};
+export const ARMY_ORDER = ['british', 'french', 'german'];
+const EURO_SKIN = [0xf1c9a9, 0xe8b897, 0xf5d5bd, 0xdcaa88, 0xeec2a0];
+const HAIR = [0x4a2f1c, 0x7a5a34, 0x2a1d14, 0xa8582a, 0xc9a35a, 0x5c4630];
+const domeGeos = {};
+function dome(r, m, x, y, z) { const g = domeGeos[r] ||= new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2); const d = new THREE.Mesh(g, m); d.position.set(x, y, z); d.castShadow = true; return d; }
+const pick = (arr, r) => arr[Math.floor(r * arr.length) % arr.length];
+
 function weaponMesh(kind) {
   const g = new THREE.Group();
   switch (kind) {
@@ -63,14 +100,20 @@ function offhandMesh(kind) {
 export class Humanoid {
   constructor(type, level = 1, opts = {}) {
     this.type = type; this.level = level;
-    const look = LOOK[type] || LOOK.spearman;
+    let look = LOOK[type] || LOOK.spearman;
+    if (look.colonial) {
+      this.army = ARMIES[opts.army] ? opts.army : pick(ARMY_ORDER, Math.random());
+      look = { ...look, ...ARMIES[this.army].roles[type] };
+      look.hair = pick(HAIR, Math.random()); look.tache = Math.random() < (look.gold ? 0.9 : 0.55);
+    }
     this.look = look;
     const S = (look.big || 1) * (opts.scale || 1);
     const root = new THREE.Group();
     this.root = root;
     const body = new THREE.Group(); body.scale.setScalar(S * 0.62); root.add(body);
     this.body = body;
-    const skin = look.skin === 'pale' ? mat('skinPale', { color: 0xd9a888, rough: 0.7 }) : skinMat(opts.skinIdx ?? (Math.random() * 4) | 0);
+    const euro = look.skin === 'pale' ? pick(EURO_SKIN, Math.random()) : 0;
+    const skin = euro ? mat('skinEu' + euro, { color: euro, rough: 0.65 }) : skinMat(opts.skinIdx ?? (Math.random() * 4) | 0);
     const wrap = C(look.wrap ?? look.coat), acc = C(look.acc ?? 0x333333);
     const coat = look.colonial ? C(look.coat) : null;
     const pants = look.colonial ? C(look.pants) : skin;
@@ -95,7 +138,14 @@ export class Humanoid {
     // torso
     const torso = new THREE.Group(); torso.position.y = 0.05; hips.add(torso); this.torso = torso;
     torso.add(scl(capsule(0.2, 0.3, look.colonial ? coat : skin, 0, 0.3, 0), 1.1, 1, 0.75));
-    if (look.colonial) { torso.add(box(0.05, 0.42, 0.02, C(0xe8e2d0, 'belt'), 0.06, 0.32, 0.16)); torso.add(rot(box(0.05, 0.5, 0.02, C(0xe8e2d0, 'belt'), 0, 0.32, 0.165), 0, 0, 0.6)); torso.add(box(0.44, 0.06, 0.32, C(0x3a2a1a, 'cbelt'), 0, 0.08, 0)); }
+    if (look.colonial) {
+      const belt = C(look.belts), facing = C(look.facing);
+      torso.add(rot(box(0.05, 0.56, 0.02, belt, 0, 0.32, 0.165), 0, 0, 0.6)); torso.add(rot(box(0.05, 0.56, 0.02, belt, 0, 0.32, 0.165), 0, 0, -0.6));
+      torso.add(box(0.44, 0.06, 0.32, belt, 0, 0.08, 0));
+      torso.add(cyl(0.13, 0.15, 0.07, facing, 0, 0.6, 0, 10)); // standing collar
+      for (let i = 0; i < 4; i++) torso.add(sphere(0.018, look.gold ? M.gold : C(0xd8d0b8, 'button'), 0, 0.5 - i * 0.1, 0.15, 5, 4));
+      if (look.gold) for (const sx of [-1, 1]) torso.add(scl(sphere(0.08, M.gold, sx * 0.21, 0.55, 0, 8, 6), 1.3, 0.4, 1));
+    }
     else if (look.female || type === 'healer') torso.add(scl(cyl(0.21, 0.23, 0.18, wrap, 0, 0.36, 0, 10), 1.05, 1, 0.8));
     // head
     const neck = new THREE.Group(); neck.position.y = 0.62; torso.add(neck); this.head = neck;
@@ -112,6 +162,7 @@ export class Humanoid {
       sh.add(sphere(0.068, look.colonial ? coat : skin, 0, -0.4, 0, 6, 5));
       const el = new THREE.Group(); el.position.y = -0.4; sh.add(el);
       el.add(capsule(0.06, 0.28, look.colonial ? coat : skin, 0, -0.17, 0));
+      if (look.colonial) el.add(cyl(0.068, 0.068, 0.07, C(look.facing), 0, -0.3, 0, 8));
       const hand = new THREE.Group(); hand.position.y = -0.36; el.add(hand);
       hand.add(sphere(0.065, skin, 0, 0, 0, 6, 5));
       arms.push({ sh, el, hand });
@@ -139,6 +190,15 @@ export class Humanoid {
     this.baseY = 0;
   }
   addHead(neck, look, acc, skin) {
+    if (look.colonial) {
+      // European features: hair at the back and sides, ears, light eyebrows, often a moustache
+      const hair = C(look.hair, 'hair' + look.hair);
+      neck.add(scl(sphere(0.2, hair, 0, 0.2, -0.06, 10, 8), 1.04, 0.95, 0.95));
+      for (const sx of [-1, 1]) { neck.add(box(0.035, 0.12, 0.08, hair, sx * 0.195, 0.14, 0.02)); neck.add(scl(sphere(0.045, skin, sx * 0.21, 0.19, 0, 6, 5), 0.5, 1, 0.8)); }
+      neck.add(box(0.08, 0.02, 0.02, hair, -0.06, 0.25, 0.195)); neck.add(box(0.08, 0.02, 0.02, hair, 0.06, 0.25, 0.195));
+      neck.add(scl(sphere(0.035, skin, 0, 0.18, 0.21, 6, 5), 0.9, 1, 1.1)); // nose
+      if (look.tache) { neck.add(rot(box(0.09, 0.03, 0.03, hair, -0.045, 0.12, 0.2), 0, 0, 0.25)); neck.add(rot(box(0.09, 0.03, 0.03, hair, 0.045, 0.12, 0.2), 0, 0, -0.25)); }
+    }
     switch (look.head) {
       case 'band': neck.add(cyl(0.205, 0.205, 0.06, acc, 0, 0.26, 0, 12)); neck.add(sphere(0.12, M.black, 0, 0.3, -0.04, 8, 6)); break;
       case 'braids': neck.add(sphere(0.2, M.black, 0, 0.24, -0.04, 10, 8)); for (let i = 0; i < 6; i++) neck.add(rot(cyl(0.025, 0.02, 0.4, M.black, -0.15 + i * 0.06, 0.05, -0.15, 4), 0.3, 0, 0)); neck.add(cyl(0.205, 0.205, 0.05, M.gold, 0, 0.27, 0, 12)); break;
@@ -147,6 +207,33 @@ export class Humanoid {
       case 'feathers': neck.add(cyl(0.21, 0.21, 0.07, M.gold, 0, 0.27, 0, 12)); for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; neck.add(rot(cone(0.04, 0.4, i % 2 ? C(0xb5121b, 'feather') : M.white, Math.sin(a) * 0.15, 0.48, -0.06, 4), 0, 0, -a * 0.8)); } break;
       case 'mask': neck.add(box(0.3, 0.28, 0.04, C(0x2a2018, 'mask'), 0, 0.17, 0.18)); neck.add(box(0.06, 0.04, 0.02, M.red, -0.07, 0.2, 0.205)); neck.add(box(0.06, 0.04, 0.02, M.red, 0.07, 0.2, 0.205)); break;
       case 'horns': neck.add(box(0.3, 0.28, 0.04, C(0x2a2018, 'mask'), 0, 0.17, 0.18)); for (const s of [-1, 1]) neck.add(rot(cone(0.05, 0.35, M.ivory, s * 0.2, 0.42, 0, 6), 0, 0, -s * 0.6)); break;
+      case 'pith': case 'pithSpike': {
+        const h = C(look.hat);
+        neck.add(scl(dome(0.235, h, 0, 0.29, -0.01), 1, 1.05, 1.12));
+        neck.add(scl(cyl(0.3, 0.3, 0.025, h, 0, 0.29, -0.02, 14), 1, 1, 1.15));
+        neck.add(cyl(0.238, 0.238, 0.05, C(0xd8ceb4, 'puggaree'), 0, 0.33, -0.01, 12));
+        if (look.head === 'pithSpike') { neck.add(cone(0.03, 0.12, M.gold, 0, 0.62, -0.01, 6)); neck.add(sphere(0.04, M.gold, 0, 0.36, 0.25, 6, 4)); }
+        break;
+      }
+      case 'kepi': {
+        neck.add(rot(cyl(0.17, 0.205, 0.22, C(look.hat), 0, 0.42, -0.03, 12), -0.12, 0, 0));
+        neck.add(cyl(0.208, 0.208, 0.07, C(look.band), 0, 0.33, 0, 12));
+        neck.add(rot(box(0.24, 0.02, 0.13, M.black, 0, 0.3, 0.2), 0.25, 0, 0));
+        if (look.gold) neck.add(rot(torus(0.172, 0.012, M.gold, 0, 0.5, -0.04), Math.PI / 2, 0, 0));
+        break;
+      }
+      case 'pickel': {
+        const h = C(look.hat);
+        neck.add(scl(dome(0.225, h, 0, 0.29, 0), 1, 1.1, 1.08));
+        neck.add(rot(box(0.24, 0.02, 0.12, h, 0, 0.3, 0.2), 0.3, 0, 0));
+        neck.add(cyl(0.05, 0.06, 0.05, look.gold ? M.gold : M.bronze, 0, 0.56, 0, 8));
+        neck.add(cone(0.035, 0.17, look.gold ? M.gold : M.bronze, 0, 0.67, 0, 8));
+        neck.add(scl(sphere(0.07, look.gold ? M.gold : M.bronze, 0, 0.4, 0.21, 6, 5), 1, 1.1, 0.3)); // eagle plate
+        break;
+      }
+      case 'shako': neck.add(cyl(0.19, 0.2, 0.26, C(look.hat), 0, 0.44, -0.01, 12)); neck.add(rot(box(0.24, 0.02, 0.12, M.black, 0, 0.32, 0.2), 0.25, 0, 0)); neck.add(sphere(0.045, C(0xe8e2d0, 'pompom'), 0, 0.6, 0.12, 6, 5)); break;
+      case 'forage': neck.add(cyl(0.2, 0.2, 0.12, C(look.hat), 0, 0.37, 0, 12)); neck.add(cyl(0.205, 0.205, 0.04, C(0xb3261e, 'fband'), 0, 0.34, 0, 12)); neck.add(rot(box(0.22, 0.02, 0.12, M.black, 0, 0.3, 0.2), 0.2, 0, 0)); break;
+      case 'feldmuetze': neck.add(cyl(0.215, 0.205, 0.12, C(look.hat), 0, 0.37, 0, 12)); neck.add(cyl(0.21, 0.21, 0.04, C(look.band), 0, 0.34, 0, 12)); neck.add(sphere(0.025, C(0xd8d0b8, 'button'), 0, 0.37, 0.21, 5, 4)); break;
       case 'helmet': neck.add(scl(sphere(0.23, C(0xe6dcc0, 'pith'), 0, 0.28, 0, 10, 8), 1, 0.75, 1.1)); neck.add(cyl(0.3, 0.3, 0.02, C(0xe6dcc0, 'pith'), 0, 0.23, 0, 12)); break;
       case 'cap': neck.add(cyl(0.2, 0.21, 0.14, C(0x3a3a3a, 'cap'), 0, 0.34, 0, 10)); neck.add(box(0.2, 0.02, 0.1, M.black, 0, 0.28, 0.2)); break;
       case 'officer': neck.add(cyl(0.18, 0.21, 0.24, C(0x1f2a4a, 'ofhat'), 0, 0.4, 0, 10)); neck.add(box(0.2, 0.02, 0.12, M.black, 0, 0.29, 0.2)); neck.add(sphere(0.04, M.gold, 0, 0.42, 0.19, 6, 4)); break;
