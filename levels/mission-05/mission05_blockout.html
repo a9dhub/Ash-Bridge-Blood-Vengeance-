@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission 5 Blockout</title>
+<style>
+  :root { --bg:#07080a; --panel:rgba(14,15,18,.86); --line:#2a2c31; --text:#e9e6e1; --dim:#8d8a85; --red:#c8261d; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 system-ui,sans-serif; overflow:hidden; }
+  #ui { position:fixed; left:16px; top:16px; max-width:calc(100vw - 32px); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  h1 { margin:0; font-size:15px; letter-spacing:.08em; text-transform:uppercase; } h1 span { color:var(--red); }
+  .sub { color:var(--dim); font-size:12px; margin:2px 0 8px; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; margin:5px 0; }
+  button { background:#1a1b1f; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 9px; cursor:pointer; font:inherit; font-size:12px; }
+  button.on { background:var(--red); border-color:var(--red); }
+  #legend { position:fixed; right:16px; top:16px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:12px; }
+  #legend div { display:flex; align-items:center; gap:8px; margin:3px 0; } #legend i { width:12px; height:12px; border-radius:50%; display:inline-block; }
+  @media (max-width:700px){ #legend{ display:none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="ui">
+  <h1>Mission 5 · <span>The Midnight Freight</span></h1>
+  <div class="sub">Greybox blockout · 1 unit = 1 m · cutaway walls 1.3 m</div>
+  <div class="row" id="layers"></div>
+  <div class="row">
+    <button data-look="grey" class="on">Greybox</button><button data-look="noir">Noir lighting</button>
+    <button data-cam="top" class="on">Plan view</button><button data-cam="game">Game camera</button><button data-cam="arena">Switching yard</button><button data-cam="iso">Iso</button>
+  </div>
+</div>
+<div id="legend">
+  <div><i style="background:#e8e6e0"></i>Pistol thug</div>
+  <div><i style="background:#4fa3ff"></i>Uzi thug (drops Twin Uzis)</div>
+  <div><i style="background:#ff8a2a"></i>Shotgunner (drops Shotgun)</div>
+  <div><i style="background:#3fd17a"></i>Rifleman (drops Rifle)</div>
+  <div><i style="background:#9aa0a8"></i>Armored thug (pistols chip)</div>
+  <div><i style="background:#ff2a6a"></i>Rook &amp; Wren (the Hollow Twins)</div>
+  <div><i style="background:#3a2626;border-radius:2px;border:1px solid #c33"></i>Moving freight lane</div>
+  <div><i style="background:#666"></i>Add spawn point</div>
+  <div><i style="background:#ff3b30"></i>Critical path · <span style="color:#ff9a2a">alt route</span></div>
+  
+  <div><i style="background:#c0231b"></i>Ash start</div>
+  <div><i style="background:#ffd34d"></i>Pickup / collectible</div>
+  <div><i style="background:#b26bff"></i>Trigger volume</div>
+</div>
+
+<script src="../../game/missions/mission05.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// =====================================================================
+// LEVEL DATA. Engine-agnostic: x = east, z = south (toward street), metres.
+// =====================================================================
+const L = window.MISSIONS[5];
+
+// =====================================================================
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07080a);
+const camera = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+
+const layers = {}; const mk = n => (layers[n] = new THREE.Group(), scene.add(layers[n]), layers[n]);
+const G = { geo:mk('Geometry'), enemies:mk('Enemies'), pickups:mk('Pickups'), triggers:mk('Triggers'),
+            path:mk('Path'), lights:mk('Lights'), labels:mk('Labels') };
+
+const std = (c,o={}) => new THREE.MeshStandardMaterial({ color:c, roughness:0.85, ...o });
+function addBox(parent, x,y,z, w,h,d, mat, rotY=0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(x,y,z); m.rotation.y = rotY; m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+function label(text, x,y,z, color='#e9e6e1', size=0.5) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'); const fs = 48;
+  ctx.font = `600 ${fs}px system-ui, sans-serif`; const w = ctx.measureText(text).width + 24;
+  c.width = w; c.height = fs+20; ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0,0,c.width,c.height);
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, 12, c.height/2);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(c), depthTest:false }));
+  s.scale.set(size*c.width/c.height, size, 1); s.position.set(x,y,z); s.renderOrder = 10; G.labels.add(s); return s;
+}
+
+// floors
+for (const [n,x1,z1,x2,z2,c] of L.floors) {
+  const m = addBox(G.geo, (x1+x2)/2, -0.05, (z1+z2)/2, x2-x1, 0.1, z2-z1, std(c));
+  m.userData.floor = true;
+  if (true) label(n.toUpperCase(), (x1+x2)/2, 0.2, (z1+z2)/2, '#bdb8b0', 0.5);
+}
+// lane markings
+for (const [x1,z1,x2,z2,c] of L.markings) addBox(G.geo, (x1+x2)/2,0.02,(z1+z2)/2, Math.abs(x2-x1)+0.2,0.03,Math.abs(z2-z1)+0.2, std(c));
+// walls with gaps
+const wallMatDefault = std(0xcfc9bf), WH = 1.3, WT = 0.18;
+for (const [x1,z1,x2,z2,gaps,wc] of L.walls) {
+  const wallMat = wc ? std(wc) : wallMatDefault;
+  const horiz = z1===z2, a0 = horiz? x1:z1, a1 = horiz? x2:z2;
+  const cuts = [a0, ...gaps.flat(), a1];
+  for (let i=0;i<cuts.length;i+=2) {
+    const s=cuts[i], e=cuts[i+1]; if (e-s<0.01) continue;
+    const mid=(s+e)/2, len=e-s;
+    if (horiz) addBox(G.geo, mid, WH/2, z1, len+WT, WH, WT, wallMat);
+    else       addBox(G.geo, x1, WH/2, mid, WT, WH, len+WT, wallMat);
+  }
+  for (const [s,e] of gaps) { // door frame highlight
+    const mid=(s+e)/2;
+    if (horiz) addBox(G.geo, mid,0.02,z1, e-s,0.03,0.5, std(0xc0231b,{emissive:0x300000}));
+    else       addBox(G.geo, x1,0.02,mid, 0.5,0.03,e-s, std(0xc0231b,{emissive:0x300000}));
+  }
+}
+// props
+for (const [n,x,z,w,d,h,c,r,show] of L.props) {
+  addBox(G.geo, x,h/2,z, w,h,d, std(c,{ emissive: n.includes('explosive')? 0x401000:0 }), r);
+  if (show) label(n, x, h+0.6, z, /KANE|SPEEDBOAT/.test(n)?'#ff6a6a':'#e9e6e1', 0.5);
+}
+
+// Ash + story characters
+const capsule = (c, r=0.32, h=1.1) => new THREE.Mesh(new THREE.CapsuleGeometry(r,h-2*r,4,12), std(c,{ emissive:c, emissiveIntensity:0.35 }));
+const ashM = capsule(0xc0231b); ashM.position.set(L.ash.x, 0.55, L.ash.z); G.enemies.add(ashM);
+label('ASH START', L.ash.x, 1.6, L.ash.z, '#ff6a5a', 0.45);
+for (const [n,x,z,c] of L.story) { const m=capsule(c,0.26,0.9); m.position.set(x,0.45,z); G.enemies.add(m); label(n,x,1.4,z,'#f0c0d0',0.34); }
+
+// enemies
+const ECOL = { pistol:0xe8e6e0, uzi:0x4fa3ff, shotgun:0xff8a2a, rifle:0x3fd17a, boss:0xff2a6a, armored:0x9aa0a8, spawn:0x666666, twin:0xff2a6a };
+// enemies face the nearest point of the critical path
+const facing = (x,z)=>{ let best=null,bd=1e9; for(const [px,pz] of L.path){ const d=(px-x)**2+(pz-z)**2; if(d<bd&&d>1){bd=d;best=[px,pz];} } return Math.atan2(best[1]-z, best[0]-x); };
+for (const [id,type,x,z] of L.enemies) {
+  const big = type==='boss'?1.5:1, m = capsule(ECOL[type], type==='boss'?0.55:type==='armored'?0.4:0.3, type==='boss'?1.9:type==='armored'?1.3:1.1);
+  m.position.set(x, type==='boss'?0.95:0.6, z); G.enemies.add(m);
+  if (type==='spawn') { m.scale.set(1.4,0.15,1.4); }
+  // facing cone toward the player path
+  const cone = new THREE.Mesh(new THREE.CircleGeometry(1.4,20,0,0.9), new THREE.MeshBasicMaterial({ color:ECOL[type], transparent:true, opacity:0.18, depthWrite:false }));
+  cone.rotation.x = -Math.PI/2; cone.position.set(x,0.03,z); cone.rotation.z = -facing(x,z) - 0.45; cone.scale.setScalar(big*(type==='rifle'?2.2:1.2)); if (type==='spawn') cone.visible=false;
+  G.enemies.add(cone);
+  label(id, x, type==='boss'?2.4:1.7, z, '#'+ECOL[type].toString(16).padStart(6,'0'), type==='boss'?0.7:0.5);
+}
+// pickups
+for (const [n,x,z] of L.pickups) {
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), std(0xffd34d,{ emissive:0xffb000, emissiveIntensity:0.6 }));
+  m.position.set(x,0.5,z); m.userData.spin = true; m.scale.setScalar(1.6); G.pickups.add(m); label(n, x, 1.2, z, '#ffd34d', 0.42);
+}
+// triggers
+for (const [id,x1,z1,x2,z2] of L.triggers) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(x2-x1,1.8,z2-z1), new THREE.MeshBasicMaterial({ color:0xb26bff, transparent:true, opacity:0.1, depthWrite:false }));
+  m.position.set((x1+x2)/2,0.9,(z1+z2)/2); G.triggers.add(m);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color:0xb26bff }));
+  e.position.copy(m.position); G.triggers.add(e);
+  label(id, x1+0.8, 2.0, z1+0.4, '#c99bff', 0.5);
+}
+// routes: critical path (red), alt route (orange), Kane's phase-3 escape (pink)
+function route(points, color, r=0.1) {
+  if (!points || points.length < 2) return;
+  const pts = points.map(([x,z])=>new THREE.Vector3(x,0.1,z));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2);
+  G.path.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 200, r, 6), new THREE.MeshBasicMaterial({ color })));
+  const n = Math.max(4, Math.round(curve.getLength()/5));
+  for (let i=1;i<n;i++) { const t=i/n, p=curve.getPointAt(t), d=curve.getTangentAt(t);
+    const a = new THREE.Mesh(new THREE.ConeGeometry(0.32,0.7,8), new THREE.MeshBasicMaterial({ color }));
+    a.position.copy(p); a.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d); G.path.add(a); }
+}
+route(L.path, 0xff3b30, 0.12); route(L.altPath, 0xff9a2a, 0.09); route(L.bossPath, 0xff2a6a, 0.09);
+// moving train (snapshot)
+if (L.game && L.game.train) { const T = L.game.train; let x = T.x1 + 30;
+  T.cars.forEach((len) => { const m = new THREE.Mesh(new THREE.BoxGeometry(len, T.h, T.width), new THREE.MeshStandardMaterial({ color: 0x5a3a2a, transparent: true, opacity: 0.55 }));
+    m.position.set(x - len / 2, T.h / 2, T.z); G.enemies.add(m); x -= len + T.gap; });
+  label('FREIGHT TRAIN (moves east, loops every ~16 s)', T.x1 + 18, 4.6, T.z, '#ff9a6a', 0.55); }
+// fire zones
+for (const [x1,z1,x2,z2] of ((L.game && L.game.fires) || [])) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x2-x1, z2-z1), new THREE.MeshBasicMaterial({ color:0xff6a1a, transparent:true, opacity:0.5, depthWrite:false }));
+  m.rotation.x = -Math.PI/2; m.position.set((x1+x2)/2, 0.07, (z1+z2)/2); G.enemies.add(m);
+}
+// crane drop zones
+for (const [x,z,w,d] of L.hazards) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), new THREE.MeshBasicMaterial({ color:0xff2020, transparent:true, opacity:0.35, depthWrite:false }));
+  m.rotation.x = -Math.PI/2; m.position.set(x,0.05,z); G.enemies.add(m);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,0.01,d)), new THREE.LineBasicMaterial({ color:0xff4040 }));
+  e.position.set(x,0.06,z); G.enemies.add(e);
+}
+
+// lights (markers always; actual lights only in noir mode)
+const amb = new THREE.HemisphereLight(0xffffff, 0x404040, 1.6); scene.add(amb);
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(20,50,15); sun.castShadow = true;
+sun.shadow.camera.left=-60; sun.shadow.camera.right=60; sun.shadow.camera.top=60; sun.shadow.camera.bottom=-60; sun.shadow.camera.far=200; sun.shadow.mapSize.set(2048,2048);
+scene.add(sun);
+const noirLights = [];
+for (const [n,x,y,z,c,I,d,kind] of L.lights) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.15,10,8), new THREE.MeshBasicMaterial({ color:c }));
+  m.position.set(x,y,z); G.lights.add(m);
+  const pl = new THREE.PointLight(c, 0, d, 1.5); pl.position.set(x,y,z); pl.userData = { I, kind }; scene.add(pl); noirLights.push(pl);
+}
+
+// ---------- UI ----------
+const layerRow = document.getElementById('layers');
+for (const n of ['Enemies','Pickups','Triggers','Path','Lights','Labels']) {
+  const b = document.createElement('button'); b.textContent = n; b.className = 'on';
+  b.onclick = ()=>{ layers[n].visible = !layers[n].visible; b.classList.toggle('on', layers[n].visible); };
+  layerRow.appendChild(b);
+}
+let look = 'grey';
+function setLook(l) {
+  look = l; document.querySelectorAll('[data-look]').forEach(b=>b.classList.toggle('on', b.dataset.look===l));
+  const noir = l==='noir';
+  amb.intensity = noir? 0.12 : 1.6; sun.intensity = noir? 0.05 : 1.2;
+  renderer.toneMappingExposure = noir? 1.3 : 1.0;
+  noirLights.forEach(p=>p.intensity = noir? p.userData.I : 0);
+}
+document.querySelectorAll('[data-look]').forEach(b=>b.onclick=()=>setLook(b.dataset.look));
+function setCam(m) {
+  document.querySelectorAll('[data-cam]').forEach(b=>b.classList.toggle('on', b.dataset.cam===m));
+  if (m==='top')   { camera.position.set(55,96,0.01); controls.target.set(55,0,0); }
+  if (m==='game')  { camera.position.set(10,17,10); controls.target.set(10,0,0); }
+  if (m==='arena') { camera.position.set(85,40,24); controls.target.set(85,0,0); }
+  if (m==='iso')   { camera.position.set(5,62,62); controls.target.set(55,0,0); }
+  controls.update();
+}
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
+setCam('top');
+window.__lvl = { setCam, setLook, layers };
+
+const clock = new THREE.Clock();
+(function tick(){
+  const t = clock.getElapsedTime();
+  G.pickups.children.forEach(m=>{ if(m.userData.spin) m.rotation.y = t*2; });
+  if (look==='noir') noirLights.forEach((p,i)=>{
+    const k = p.userData.kind;
+    if (k==='flicker') p.intensity = p.userData.I * (Math.sin(t*23+i*7)>0.7 || Math.random()<0.04 ? 0.15 : 1);
+    if (k==='police') { p.color.setHex(Math.sin(t*6)>0? 0x3050ff : 0xff2030); }
+  });
+  controls.update(); renderer.render(scene,camera); requestAnimationFrame(tick);
+})();
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+</script>
+</body>
+</html>
