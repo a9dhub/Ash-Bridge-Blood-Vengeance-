@@ -8,7 +8,11 @@ import { newGameState, loadSettings, save } from './state.js';
 
 const settings = loadSettings();
 const canvas = document.getElementById('c');
-const world = new World(canvas);
+let world;
+try { world = new World(canvas); } catch (e) {
+  document.getElementById('loading').innerHTML = '<div style="max-width:420px;text-align:center;line-height:1.5"><b>Colonel Wars needs 3D graphics (WebGL).</b><br>Your browser or device has it turned off. Try Chrome, Edge, Firefox or Safari with hardware acceleration on.</div>';
+  throw e;
+}
 const audio = new Audio(settings);
 const ui = new UI(settings, audio);
 const game = new Game(world, ui, audio);

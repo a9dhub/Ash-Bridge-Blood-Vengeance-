@@ -138,15 +138,18 @@ export function slotInfo(slot) {
 }
 
 export function lastSlot() {
-  const v = parseInt(localStorage.getItem(LAST), 10);
+  let v = NaN;
+  try { v = parseInt(localStorage.getItem(LAST), 10); } catch { /* storage unavailable */ }
   if (Number.isInteger(v) && slotInfo(v)) return v;
   for (let i = 0; i < SLOTS; i++) if (slotInfo(i)) return i;
   return null;
 }
 
 export function deleteSlot(slot) {
-  localStorage.removeItem(KEY(slot));
-  localStorage.removeItem(KEY(slot) + '.bak');
+  try {
+    localStorage.removeItem(KEY(slot));
+    localStorage.removeItem(KEY(slot) + '.bak');
+  } catch { /* storage unavailable */ }
 }
 
 function migrate(s, slot) {
@@ -170,4 +173,4 @@ export function loadSettings() {
   const d = { music: 0.5, sfx: 0.7, quality: 'high', showGridLabels: true };
   try { return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return d; }
 }
-export function saveSettings(st) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(st)); }
+export function saveSettings(st) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(st)); } catch { /* storage unavailable */ } }
