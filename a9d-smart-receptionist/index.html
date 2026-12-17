@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A9D Smart Receptionist</title>
+<meta name="claude:search" content="A working test version of an AI receptionist and virtual office for gas and heating engineers. Simulate a missed call, a customer email or a text message and watch the assistant collect details, spot gas emergencies and raise appointment requests in one dashboard. Dark blue header band with white panels and a magenta accent, like a small business CRM or call-answering service.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1b3d);--ink:light-dark(#0b1630,#e8ecf7);--mute:light-dark(#56607a,#9aa6c4);
+--line:light-dark(#dde2ee,#22305a);--band:#0b1f4b;--acc:#e0115f;--accsoft:light-dark(#fde7ef,#3a0d22);
+--em:#c81d25;--emsoft:light-dark(#fdeaea,#3b0b0e);--ok:light-dark(#0f7a4a,#4fd39a);--oksoft:light-dark(#e3f5ec,#0c2c1f);
+--warn:light-dark(#9a5b00,#f3b04d);--warnsoft:light-dark(#fff3dc,#33240a);--chip:light-dark(#f2f4fa,#16234a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h2{font-size:22px}h3{font-size:17px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;color:var(--ink);border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600}
+button:hover{border-color:var(--mute)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.dark{background:var(--band);border-color:var(--band);color:#fff}
+button.danger{color:var(--em);border-color:var(--em)}
+button.sm{min-height:36px;padding:6px 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+textarea{resize:vertical;min-height:90px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12px 0 4px}
+.scroll{overflow-x:auto}
+header{background:var(--band);color:#fff}
+.hin{max-width:1240px;margin:0 auto;padding:18px 16px 0}
+.brand{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.brand h1{font-size:clamp(24px,4vw,34px)}
+.brand p{margin:2px 0 0;color:#b9c4e4;font-size:15px}
+.status{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600;background:rgba(255,255,255,.1);color:#fff;border:0;min-height:32px}
+.dot{width:9px;height:9px;border-radius:50%;background:#4fd39a;flex:none}
+.dot.off{background:#f3b04d}
+nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+nav a{flex:none;color:#c9d2ee;text-decoration:none;padding:12px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px}
+nav a.on{background:var(--bg);color:var(--ink)}
+nav a .n{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-left:4px}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+.view{display:none}.view.on{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font:700 34px/1.1 "Red Hat Display",sans-serif}
+.kpi span{color:var(--mute);font-size:14px}
+.kpi.hot b{color:var(--acc)}.kpi.em b{color:var(--em)}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--band);color:#fff;border-radius:14px;padding:20px;margin-bottom:18px}
+.lead h2{font-size:clamp(22px,3vw,30px)}
+.lead p{margin:6px 0 0;color:#c9d2ee}
+.lead .acts{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){.lead{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{border-radius:99px;padding:6px 12px;min-height:36px;font-size:14px;background:var(--chip);border:1px solid transparent;font-weight:600}
+.chip.on{background:var(--ink);color:var(--panel)}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;text-align:left;width:100%;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-weight:400}
+.item.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.item.em{border-color:var(--em);background:var(--emsoft)}
+.item .t{font-weight:700}
+.item .s{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.item time{color:var(--mute);font-size:13px;white-space:nowrap}
+.ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--chip);flex:none}
+.ic svg{width:20px;height:20px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin:2px 4px 0 0;background:var(--chip);color:var(--mute)}
+.tag.em{background:var(--em);color:#fff}.tag.new{background:var(--acc);color:#fff}.tag.ok{background:var(--oksoft);color:var(--ok)}.tag.warn{background:var(--warnsoft);color:var(--warn)}
+.empty{color:var(--mute);padding:20px;text-align:center}
+dl.f{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 10px;margin:12px 0}
+dl.f dt{color:var(--mute);font-size:14px}dl.f dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.convo{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--bg);border-radius:12px;max-height:440px;overflow-y:auto}
+.b{max-width:85%;padding:9px 13px;border-radius:14px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.b.ai{background:var(--panel);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+.b.cu{background:var(--band);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.b.sys{align-self:center;background:var(--emsoft);color:var(--em);font-weight:600;font-size:13px;max-width:100%;text-align:center}
+.b.em{background:var(--em);color:#fff;border:0}
+.who{display:block;font-size:12px;opacity:.7;margin-bottom:2px;font-weight:600}
+.phone{max-width:430px;margin:0 auto;background:#0a1430;color:#fff;border-radius:34px;padding:18px;border:8px solid #1b2a55}
+.phone .top{text-align:center;padding:10px 0 14px}
+.phone .top b{display:block;font:700 22px "Red Hat Display",sans-serif}
+.phone .top span{color:#9fb0dc;font-size:14px}
+.phone .convo{background:#111e45;max-height:360px;min-height:260px}
+.phone .b.ai{background:#1d2c5c;border-color:#2b3d74;color:#fff}
+.phone .b.cu{background:var(--acc)}
+.phone input{background:#111e45;border-color:#2b3d74;color:#fff}
+.phone button{background:#1d2c5c;border-color:#2b3d74;color:#fff}
+.phone button.pri{background:var(--acc);border-color:var(--acc)}
+.phone button.end{background:var(--em);border-color:var(--em)}
+.row{display:flex;gap:8px;align-items:center}
+.row>input{flex:1}
+.ring{width:84px;height:84px;border-radius:50%;margin:10px auto;display:grid;place-items:center;background:#16a34a}
+.ring svg{width:38px;height:38px}
+@media(prefers-reduced-motion:no-preference){.ringing .ring{animation:pulse 1s infinite}@keyframes pulse{50%{box-shadow:0 0 0 14px rgba(22,163,74,.25)}}}
+.banner{background:var(--em);color:#fff;border-radius:12px;padding:12px 14px;margin:10px 0;font-weight:600}
+.banner a{color:#fff}
+.note{color:var(--mute);font-size:13px}
+.addr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--accsoft);border-radius:12px;padding:12px 14px;margin:10px 0}
+.addr code{font-size:16px;font-weight:700;color:var(--acc);overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+@media(max-width:600px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps div{background:var(--bg);border-radius:12px;padding:12px;font-size:14px}
+.steps b{display:block;font-size:15px}
+.mail{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+.mail .h{font-size:14px;color:var(--mute);margin-bottom:8px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
+@media(max-width:760px){.cal{grid-template-columns:minmax(0,1fr)}}
+.day{background:var(--bg);border-radius:12px;padding:8px;min-height:110px}
+.day h4{margin:0 0 6px;font-size:13px;color:var(--mute)}
+.day.today h4{color:var(--acc)}
+.ap{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:8px;padding:6px 8px;font-size:13px;margin-bottom:6px;min-height:0;font-weight:400}
+.ap.req{border-left-color:var(--warn)}
+.ap b{display:block}
+.form2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+@media(max-width:600px){.form2{grid-template-columns:minmax(0,1fr)}}
+.sw{display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:600}
+.sw input{width:22px;height:22px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:12px 18px;border-radius:12px;font-weight:600;z-index:9;max-width:92vw;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast.em{background:var(--em);color:#fff}
+.modal{position:fixed;inset:0;background:rgba(5,10,30,.55);display:grid;place-items:center;z-index:8;padding:16px}
+.modal .panel{width:min(520px,100%);max-height:90vh;overflow:auto}
+.sec{margin-top:18px}
+.typing{opacity:.6;font-style:italic}
+footer{max-width:1240px;margin:0 auto;padding:0 16px 30px;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+ <div class="hin">
+  <div class="brand">
+   <div><h1>A9D Smart Receptionist</h1><p id="bizline">Your 24/7 virtual office</p></div>
+   <div class="status">
+    <button class="pill" id="onoff" title="Turn the receptionist on or off"><span class="dot" id="ondot"></span><span id="ontext">Answering calls</span></button>
+    <span class="pill" id="aimode"><span class="dot off"></span>AI: checking…</span>
+   </div>
+  </div>
+  <nav id="nav">
+   <a href="#dashboard" data-v="dashboard">Dashboard</a>
+   <a href="#calls" data-v="calls">Voice receptionist</a>
+   <a href="#email" data-v="email">Email assistant</a>
+   <a href="#sms" data-v="sms">SMS assistant</a>
+   <a href="#bookings" data-v="bookings">Bookings</a>
+   <a href="#assistant" data-v="assistant">My assistant</a>
+  </nav>
+ </div>
+</header>
+
+<main>
+<!-- DASHBOARD -->
+<section class="view" id="v-dashboard">
+ <div class="lead">
+  <div><h2>Never miss another job while you're working on one.</h2>
+  <p id="leadtxt">Try it: ring the business as a customer, send an email or a text, and watch the enquiry land here.</p></div>
+  <div class="acts"><a href="#calls"><button class="pri">Test a call</button></a><a href="#email"><button>Send a test email</button></a></div>
+ </div>
+ <div class="kpis" id="kpis"></div>
+ <div class="grid2">
+  <div class="panel">
+   <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2>All enquiries</h2><span class="note" id="inboxnote"></span></div>
+   <div class="chips" id="filters"></div>
+   <input id="q" type="search" placeholder="Search name, postcode, job…" aria-label="Search enquiries">
+   <div class="list" id="inbox"></div>
+  </div>
+  <div class="panel" id="detail"><div class="empty">Pick an enquiry to see the details, the conversation and what to do next.</div></div>
+ </div>
+</section>
+
+<!-- CALLS -->
+<section class="view" id="v-calls">
+ <div class="grid2">
+  <div>
+   <div class="phone" id="phone"></div>
+   <p class="note" style="text-align:center" id="voicenote"></p>
+  </div>
+  <div class="panel">
+   <h2>AI voice receptionist</h2>
+   <p>Play the customer. The receptionist answers in a British voice, handles questions about hours, prices and the area you cover, and takes the details for a job. Anything that sounds like a gas leak or carbon monoxide gets the safety script straight away.</p>
+   <h3 class="sec">Things to try saying</h3>
+   <div class="chips" id="callideas"></div>
+   <label for="callerid">Incoming caller's number</label>
+   <input id="callerid" value="07700 900 482">
+   <div class="sw"><input type="checkbox" id="speakon" checked><label for="speakon" style="margin:0;color:inherit">Speak the receptionist's replies out loud</label></div>
+   <label for="voicepick">Voice</label>
+   <select id="voicepick"></select>
+   <p class="note">In a live service this answers your real number when you don't pick up. Here, the call happens in your browser.</p>
+  </div>
+ </div>
+</section>
+
+<!-- EMAIL -->
+<section class="view" id="v-email">
+ <div class="grid2">
+  <div class="panel">
+   <h2>AI email assistant</h2>
+   <p>Customers email your private forwarding address. The assistant reads only what arrives there and writes a reply for you to check and send. It never sees the rest of your inbox.</p>
+   <div class="addr"><span>Email Privacy Mode address:</span><code id="fwd"></code><button class="sm" id="copyfwd">Copy</button></div>
+   <div class="steps">
+    <div><b>1. Forward or publish</b>Put this address on your website, or set a rule in your email to forward enquiries to it.</div>
+    <div><b>2. AI drafts the reply</b>It collects the details and answers routine questions.</div>
+    <div><b>3. You approve</b>Edit if you like, then send. Nothing goes out without you.</div>
+   </div>
+   <h3 class="sec">Send a test email to the assistant</h3>
+   <div class="chips" id="mailideas"></div>
+   <form id="mailform">
+    <div class="form2">
+     <div><label for="mfrom">From</label><input id="mfrom" type="email" value="sarah.kent@example.com"></div>
+     <div><label for="msubj">Subject</label><input id="msubj" value="Boiler service"></div>
+    </div>
+    <label for="mbody">Message</label>
+    <textarea id="mbody" rows="6">Hi, my combi boiler is due its annual service. Could someone come out next week? We're in LS6 2AB. Thanks, Sarah</textarea>
+    <div class="btns"><button class="pri" type="submit" id="msend">Deliver to assistant</button></div>
+   </form>
+  </div>
+  <div class="panel">
+   <h2>Drafts waiting for you</h2>
+   <div id="drafts" class="list"></div>
+  </div>
+ </div>
+</section>
+
+<!-- SMS -->
+<section class="view" id="v-sms">
+ <div class="grid2">
+  <div>
+   <div class="phone" id="smsphone"></div>
+  </div>
+  <div class="panel">
+   <h2>AI SMS assistant</h2>
+   <p>Text the business as a customer. The assistant replies in short, friendly messages, books requests and sends confirmations and reminders.</p>
+   <div class="chips" id="smsideas"></div>
+   <label for="smsfrom">Customer's mobile</label>
+   <input id="smsfrom" value="07700 900 731">
+   <h3 class="sec">Texts sent to customers</h3>
+   <div id="outbox" class="list"></div>
+  </div>
+ </div>
+</section>
+
+<!-- BOOKINGS -->
+<section class="view" id="v-bookings">
+ <div class="panel">
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
+   <h2>Appointment requests</h2>
+   <div class="btns" style="margin:0"><button class="sm" id="wkprev">← Week</button><button class="sm" id="wknow">This week</button><button class="sm" id="wknext">Week →</button><button class="sm dark" id="remind">Send tomorrow's reminders</button></div>
+  </div>
+  <div id="reqs" class="list"></div>
+  <h3 class="sec" id="wklabel"></h3>
+  <div class="cal" id="cal"></div>
+  <p class="note">Amber: waiting for you to confirm. Green: confirmed, and the customer has had a text.</p>
+ </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="v-assistant">
+ <form id="setform" class="panel">
+  <h2>Personalise your assistant</h2>
+  <p>Everything here goes into what the receptionist says on calls, emails and texts.</p>
+  <div class="form2">
+   <div><label for="s_biz">Business name</label><input id="s_biz"></div>
+   <div><label for="s_owner">Engineer's name</label><input id="s_owner"></div>
+   <div><label for="s_gas">Gas Safe number</label><input id="s_gas"></div>
+   <div><label for="s_phone">Business phone</label><input id="s_phone"></div>
+   <div><label for="s_hours">Working hours</label><input id="s_hours"></div>
+   <div><label for="s_cov">Postcode areas covered (comma separated)</label><input id="s_cov"></div>
+   <div><label for="s_svc">Boiler service from</label><input id="s_svc"></div>
+   <div><label for="s_cp12">Landlord gas safety certificate from</label><input id="s_cp12"></div>
+   <div><label for="s_call">Breakdown call-out from</label><input id="s_call"></div>
+   <div><label for="s_alert">Emergency alerts go to</label><input id="s_alert"></div>
+  </div>
+  <label for="s_extra">Anything else the assistant should know</label>
+  <textarea id="s_extra" rows="3"></textarea>
+  <div class="sw"><input type="checkbox" id="s_rules"><label for="s_rules" style="margin:0;color:inherit">Use the built-in rules instead of Claude (works offline, less natural)</label></div>
+  <div class="btns"><button class="pri" type="submit">Save</button><button type="button" class="danger" id="reset">Reset all test data</button></div>
+  <p class="note" id="setnote"></p>
+ </form>
+</section>
+</main>
+<footer>Test build. Sample enquiries are made up; calls, emails and texts are simulated in this page and nothing is sent to real customers. Gas emergency advice follows the National Gas Emergency Service (0800 111 999, Great Britain; 0800 002 001, Northern Ireland).</footer>
+
+<div id="toasts"></div>
+
+<script>
+{
+/* ---------- utilities ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const now=()=>Date.now();
+const dkey=d=>{d=new Date(d);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fromKey=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const ago=t=>{const s=(now()-t)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const fmtDay=k=>fromKey(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const first=n=>(n||'').split(' ')[0];
+const ICON={
+ call:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+ email:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>',
+ sms:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+ mic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>'
+};
+const JOBS=['Breakdown / repair','Boiler service','Landlord gas safety certificate','Boiler installation quote','Other heating work'];
+
+/* ---------- state ---------- */
+const KEY='a9d-sr-v1';
+function seed(){
+ const t=now(),H=3600e3,today=new Date(),tk=d=>{const x=new Date(today);x.setDate(x.getDate()+d);return dkey(x)};
+ const e=[
+  {id:uid(),channel:'call',at:t-0.6*H,name:'Mark Ellison',phone:'07700 900 118',postcode:'LS17 5HQ',jobType:'Breakdown / repair',preferredTime:'Tomorrow morning',urgency:'urgent',status:'new',
+   summary:'Combi boiler showing F28, no heating or hot water. Two young children at home.',
+   transcript:[{who:'ai',text:"Good afternoon, you're through to Hartley Heating & Gas. Dan's out on a job at the moment, I'm the virtual receptionist. How can I help?"},{who:'cu',text:"Hi, my boiler's stopped working, it's showing F28 and we've got no heating or hot water."},{who:'ai',text:"Sorry to hear that. Could I take your name, please?"},{who:'cu',text:'Mark Ellison'},{who:'ai',text:"Thanks Mark. And what's the postcode of the property?"},{who:'cu',text:'LS17 5HQ'},{who:'ai',text:"When would suit you for a visit?"},{who:'cu',text:'Tomorrow morning if possible, we have two little ones.'},{who:'ai',text:"Lovely, thanks Mark. I've logged a breakdown for tomorrow morning at LS17 5HQ. Dan will confirm the time shortly by text."}]},
+  {id:uid(),channel:'email',at:t-3*H,name:'Priya Shah',email:'priya.lettings@example.com',phone:'07700 900 244',postcode:'LS6 3DN',jobType:'Landlord gas safety certificate',preferredTime:'Any weekday next week',urgency:'routine',status:'new',
+   summary:'Landlord with 3 flats on one street; CP12s expire end of the month.',
+   transcript:[{who:'cu',text:'Subject: Gas safety certificates x3\n\nHello, I have three flats on Brudenell Road (LS6 3DN) and the gas certificates run out at the end of the month. Can you do all three on one visit? Any weekday next week. Priya Shah, 07700 900244'}],
+   draft:{subject:'Re: Gas safety certificates x3',body:"Hi Priya,\n\nThanks for getting in touch with Hartley Heating & Gas. We'd be happy to do all three landlord gas safety certificates on one visit. Certificates are from £70 per property, and Dan will confirm the exact price.\n\nI've passed on your request for a weekday next week. Dan will be in touch to confirm the day and time, and whether tenants need to be home.\n\nKind regards,\nHartley Heating & Gas",sent:false}},
+  {id:uid(),channel:'sms',at:t-5*H,name:'Jo Barker',phone:'07700 900 655',postcode:'LS16 7PL',jobType:'Boiler service',preferredTime:fmtDay(tk(2))+' afternoon',urgency:'routine',status:'booked',
+   summary:'Annual service, Worcester combi.',
+   transcript:[{who:'cu',text:'Hi can I book a boiler service please'},{who:'ai',text:"Hi, it's Hartley Heating & Gas. Yes, of course! What's your name and postcode?"},{who:'cu',text:'Jo Barker LS16 7PL'},{who:'ai',text:"Thanks Jo. When suits you?"},{who:'cu',text:'Thursday afternoon'},{who:'ai',text:"Great, I've passed that to Dan to confirm. You'll get a text shortly."}]},
+  {id:uid(),channel:'call',at:t-26*H,name:'Unknown caller',phone:'07700 900 309',postcode:'',jobType:'Gas emergency',preferredTime:'',urgency:'emergency',status:'actioned',
+   summary:'Caller reported a smell of gas in the kitchen. Safety advice given and told to call 0800 111 999. Dan alerted.',
+   transcript:[{who:'ai',text:"Good evening, you're through to Hartley Heating & Gas."},{who:'cu',text:'I can smell gas in my kitchen, it is quite strong'},{who:'sys',text:'Suspected gas emergency: safety script given'},{who:'ai',em:true,text:EMS.gas}]},
+  {id:uid(),channel:'email',at:t-30*H,name:'Tom Reid',email:'tom.reid@example.com',postcode:'BD18 4LP',jobType:'Boiler installation quote',preferredTime:'',urgency:'routine',status:'actioned',
+   summary:'Wants a quote to replace a 20-year-old back boiler with a combi.',
+   transcript:[{who:'cu',text:'Subject: New boiler quote\n\nOur back boiler is about 20 years old. Could we get a quote for a combi? BD18 4LP. Tom'}],
+   draft:{subject:'Re: New boiler quote',body:"Hi Tom,\n\nThanks for your email. Dan would need to see the property to give an accurate quote for replacing a back boiler with a combi. Could you let us know the best phone number and a couple of times that suit you for a free survey?\n\nKind regards,\nHartley Heating & Gas",sent:true}}
+ ];
+ const a=[
+  {id:uid(),eid:e[0].id,name:'Mark Ellison',phone:'07700 900 118',postcode:'LS17 5HQ',type:'Breakdown / repair',date:tk(1),slot:'Morning',status:'requested'},
+  {id:uid(),eid:e[2].id,name:'Jo Barker',phone:'07700 900 655',postcode:'LS16 7PL',type:'Boiler service',date:tk(2),slot:'Afternoon',status:'confirmed'},
+  {id:uid(),eid:e[1].id,name:'Priya Shah',phone:'07700 900 244',postcode:'LS6 3DN',type:'Landlord gas safety certificate',date:'',slot:'',status:'requested'}
+ ];
+ return {v:1,on:true,settings:{biz:'Hartley Heating & Gas',owner:'Dan Hartley',gas:'512 734',phone:'0113 496 0418',hours:'Mon to Fri 8am to 5:30pm, Sat 9am to 1pm',
+  cov:'LS, BD, HX, HD, WF',svc:'£85',cp12:'£70',call:'£95',alert:'07700 900 100',extra:'We fit and service Worcester Bosch, Vaillant, Ideal and Baxi boilers. No work on oil or LPG.',rules:false,fwd:'hartley-'+uid().slice(0,4)+'@inbox.a9d.app',voice:''},
+  enquiries:e,appts:a,outbox:[{id:uid(),at:t-4.5*H,to:'07700 900 655',text:`Hartley Heating & Gas: your boiler service is booked for ${fmtDay(tk(2))}, afternoon. Reply C to confirm or call 0113 496 0418 to change.`}]};
+}
+const EMS={
+ gas:"This could be a gas emergency, so please act now. Leave the property and call the National Gas Emergency Service free on 0800 111 999, any time, day or night. Don't use light switches, plugs or anything electrical, and don't light anything. Open doors and windows if it's safe, and turn the gas off at the meter if you can reach it safely. If anyone feels unwell, call 999. I've alerted the engineer too.",
+ co:"This could be carbon monoxide, so please act now. Get everyone out into fresh air straight away and leave doors and windows open. If anyone has a headache, dizziness, sickness or feels unwell, call 999. Turn off the appliance if it's safe, don't go back in, and call the National Gas Emergency Service free on 0800 111 999. I've alerted the engineer too."
+};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||S.v!==1)S=window.claude?.hot?.data?.v===1?window.claude.hot.data:seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>S);
+const ST=()=>S.settings;
+
+/* ---------- capabilities ---------- */
+const cap={sample:null,tts:null,dict:null};
+const use=n=>{try{return window.claude?.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+use('sample').then(x=>{cap.sample=x;aiBadge()});
+use('tts').then(x=>{cap.tts=x;fillVoices()});
+use('dictation').then(x=>{cap.dict=x;renderPhone();renderSms()});
+const aiLive=()=>cap.sample&&!ST().rules;
+function aiBadge(){$('aimode').innerHTML=aiLive()?'<span class="dot"></span>AI: Claude':'<span class="dot off"></span>AI: built-in rules'}
+
+/* ---------- emergency recognition (deterministic, always runs) ---------- */
+function emergencyCheck(text){
+ const t=' '+text.toLowerCase().replace(/[’']/g,"'")+' ';
+ const neg=/\b(no|not|don't|dont|can't|cant|never|without)\b[^.,!?]{0,20}\b(smell|leak|gas|alarm)/;
+ const co=/carbon monoxide|\bco\b (alarm|detector)|(co|carbon) alarm (is )?(going off|beeping|sounding)|monoxide|(headache|dizzy|dizziness|nause|feel(ing)? (sick|faint|drowsy)).{0,60}(boiler|fire|heater|cooker|gas)|(boiler|fire|heater|gas).{0,60}(headache|dizzy|nause|feel(ing)? (sick|faint))|black (marks|soot).{0,30}(boiler|fire)|yellow flame|orange flame/;
+ const gas=/smell(s|ing)? (of )?gas|gas smell|smell gas|gas leak|leaking gas|gas is leaking|hiss(ing)? .{0,25}(pipe|meter|gas)|whiff of gas|rotten eggs?|smells? like eggs/;
+ if(co.test(t))return 'co';
+ if(gas.test(t)&&!neg.test(t))return 'gas';
+ return null;
+}
+
+/* ---------- extraction helpers for the built-in rules ---------- */
+const PC=/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i;
+const PH=/(?:\+44\s?|0)(?:\d\s?){9,10}/;
+function jobOf(t){t=t.toLowerCase();
+ if(/landlord|cp12|gas safety (cert|record|check)|safety cert|tenant/.test(t))return JOBS[2];
+ if(/new boiler|replace|replacement|install|quote|upgrade|combi swap|back boiler/.test(t))return JOBS[3];
+ if(/broke|breakdown|not working|stopped|no (heat|heating|hot water)|cold|leak|drip|pressure|error|fault|code|\bf\d+|\be\d+|lockout|won't (fire|start|light)|banging|noise/.test(t))return JOBS[0];
+ if(/servic|annual|check.?up|maintenance/.test(t))return JOBS[1];
+ if(/radiator|thermostat|power ?flush|valve|underfloor|cylinder|hob|cooker|fire/.test(t))return JOBS[4];
+ return null}
+const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+function timeOf(t){const l=t.toLowerCase();
+ const m=l.match(/\b(asap|as soon as possible|today|tonight|tomorrow|this week|next week|any ?time|(?:mon|tues|wednes|thurs|fri|satur|sun)day|weekend|\d{1,2}(?::\d\d)?\s?(?:am|pm)|morning|afternoon|evening)\b[^.,!?]{0,24}/);
+ return m?tidyTime(m[0]):null}
+const tidyTime=x=>x.trim().replace(/[\s,]*(please|thanks|thank you|if possible|ideally)\b.*$/i,'').toLowerCase().replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g,d=>d[0].toUpperCase()+d.slice(1));
+function nameOf(t,asked){
+ const m=t.match(/\b(?:my name is|name's|this is|i'm|i am|it's)\s+([A-Z][a-z'-]+(?:\s[A-Z][a-z'-]+)?)/);
+ if(m&&!/^(Having|Calling|Ringing|Looking|Just|Not|Hoping)$/.test(m[1].split(' ')[0]))return m[1];
+ if(asked&&!/\?|^\s*(how|what|when|where|why|do|does|can|could|is|are|will|would)\b/i.test(t)&&!faq(t)&&!jobOf(t)){let s=t.replace(/^(hi|hello|yes|yeah|sure|ok|okay)[, ]+/i,'').replace(/\b(my name is|name's|it's|i'm|i am|this is)\s+/i,'').replace(PC,'').replace(PH,'').replace(/[^A-Za-z' -]/g,' ').trim().split(/\s+/).slice(0,3).join(' ');
+  if(s.length>1&&s.length<40)return s.replace(/\b[a-z]/g,c=>c.toUpperCase())}
+ return null}
+function emailName(body){const L=body.split('\n').map(x=>x.trim()).filter(Boolean);
+ for(let i=0;i<L.length;i++){const m=L[i].match(/^(?:thanks|thank you|many thanks|regards|kind regards|best|cheers|best wishes)[,!.]?\s*(.*)$/i);if(m){const n=(m[1]||L[i+1]||'').replace(/[^A-Za-z' -]/g,'').trim();if(n&&n.split(' ').length<=3)return n}}
+ const ms=[...body.matchAll(/(?:thanks|regards|cheers|thank you)[,!.]?\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/gi)];return ms.length?ms.at(-1)[1]:null}
+function covered(pc){if(!pc)return true;const area=pc.toUpperCase().match(/^[A-Z]+/)[0];return ST().cov.toUpperCase().split(/[ ,]+/).filter(Boolean).includes(area)}
+function priceLine(job){const s=ST();
+ if(job===JOBS[1])return `A boiler service is from ${s.svc}.`;
+ if(job===JOBS[2])return `A landlord gas safety certificate is from ${s.cp12} per property.`;
+ if(job===JOBS[0])return `A breakdown call-out is from ${s.call}, plus any parts.`;
+ if(job===JOBS[3])return `New boilers need a quick survey first, which is free.`;
+ return `A service is from ${s.svc}, a gas safety certificate from ${s.cp12} and a breakdown call-out from ${s.call}.`}
+function faq(t){const s=ST(),l=t.toLowerCase(),out=[];
+ if(/hours|open|close|what time|when are you/.test(l))out.push(`We're open ${s.hours}.`);
+ if(/cover|area|do you (come|go|work)|travel|near/.test(l)&&!PC.test(t))out.push(`We cover the ${s.cov} postcode areas.`);
+ if(/price|cost|how much|charge|fee|quote for/.test(l))out.push(priceLine(jobOf(t))+` ${first(s.owner)} will confirm the exact price.`);
+ if(/gas safe\b|registered|qualified|certified/.test(l))out.push(`Yes, ${first(s.owner)} is Gas Safe registered, number ${s.gas}.`);
+ return out.join(' ')}
+
+/* ---------- built-in rules brain ---------- */
+const ASK={
+ jobType:{call:"How can we help today? Is it a breakdown, a boiler service, a landlord gas safety certificate, or something else?",sms:"What can we help with: breakdown, service, gas safety certificate or something else?"},
+ name:{call:"Could I take your name, please?",sms:"Could I take your name?"},
+ phone:{call:"What's the best number to reach you on?",sms:"What's the best number to call you on?"},
+ postcode:{call:"And what's the postcode of the property?",sms:"What's the postcode of the property?"},
+ preferredTime:{call:"When would suit you for a visit? A day and morning or afternoon is perfect.",sms:"When would suit you? A day and morning or afternoon is ideal."}
+};
+function rulesBrain(ch,convo,f){
+ const s=ST(),last=[...convo].reverse().find(m=>m.who==='cu')?.text||'',l=last.toLowerCase(),asked=f._asked;
+ const fx={};
+ const j=jobOf(last);if(j&&(!f.jobType||asked==='jobType'))fx.jobType=j;
+ if(!f.jobType&&!j&&asked==='jobType'&&last.length>2)fx.jobType=JOBS[4];
+ const pc=last.match(PC);if(pc)fx.postcode=(pc[1]+' '+pc[2]).toUpperCase();
+ const ph=last.match(PH);if(ph)fx.phone=ph[0].replace(/\s+/g,' ').trim();
+ const nm=nameOf(last,asked==='name');if(nm&&!f.name)fx.name=nm;
+ const tm=timeOf(last);if(tm)fx.preferredTime=tm;else if(asked==='preferredTime'&&last.length>1&&!pc&&!faq(last))fx.preferredTime=tidyTime(last.slice(0,40));
+ if(!f.notes&&(fx.jobType||f.jobType)&&last.length>25)fx.notes=last;
+ const g={...f,...fx};
+ let pre=faq(last);
+ if(fx.postcode&&!covered(fx.postcode))pre+=` ${fx.postcode} is just outside our usual area, but I'll pass it to ${first(s.owner)} to see if we can help.`;
+ if(f._done){
+  if(/^(no|nope|that's (all|it)|nothing|thanks|thank you|cheers|bye|ok|okay)\b/.test(l))return{reply:ch==='call'?`Thanks for calling ${s.biz}. Bye for now.`:`Thanks! ${first(s.owner)} will be in touch.`,fields:fx,end:true};
+  return{reply:(pre||`No problem, I've added that to the note for ${first(s.owner)}.`)+(ch==='call'?' Is there anything else?':''),fields:{...fx,notes:((f.notes||'')+' '+last).trim()}}}
+ const need=['jobType','name','phone','postcode','preferredTime'].filter(k=>!g[k]);
+ if(need.length===0){
+  const r=`Lovely, thanks ${first(g.name)}. I've logged a ${g.jobType.toLowerCase()} request for ${tidyTime(g.preferredTime)} at ${g.postcode}. ${first(s.owner)} will confirm the appointment by text shortly.`+(ch==='call'?' Is there anything else I can help with?':'');
+  return{reply:(pre?pre+' ':'')+r,fields:{...fx,_done:true,_asked:null},complete:true}}
+ let ack='';
+ if(fx.jobType&&!f.jobType)ack=fx.jobType===JOBS[0]?"Sorry to hear that, let's get it sorted. ":fx.jobType===JOBS[2]?"We can certainly help with gas safety certificates. ":"Yes, we can help with that. ";
+ else if(fx.name&&!f.name)ack=`Thanks ${first(fx.name)}. `;
+ const k=need[0];
+ return{reply:(pre?pre+' ':'')+ack+ASK[k][ch==='call'?'call':'sms'],fields:{...fx,_asked:k}}}
+
+function rulesEmail(from,subj,body){
+ const s=ST(),all=subj+'\n'+body,f={email:from};
+ f.jobType=jobOf(all)||JOBS[4];const pc=all.match(PC);if(pc)f.postcode=(pc[1]+' '+pc[2]).toUpperCase();
+ const ph=all.match(PH);if(ph)f.phone=ph[0];f.name=emailName(body)||'';f.preferredTime=timeOf(body)||'';
+ const area=!f.postcode&&all.match(/\b(?:in|postcode|area)\s+(?:[A-Za-z]+\s)?([A-Z]{1,2}\d[A-Z\d]?)\b/);
+ const outside=f.postcode?!covered(f.postcode):area?!covered(area[1]):false;if(area)f.postcode=area[1];
+ const miss=[];if(!f.phone)miss.push('the best phone number to reach you');if(!f.postcode)miss.push('the address and postcode of the property');if(!f.preferredTime&&f.jobType!==JOBS[3])miss.push('a few days and times that would suit you');
+ const hi=f.name?`Hi ${first(f.name)},`:'Hello,';
+ const what={[JOBS[0]]:"Sorry to hear about the problem with your heating. We can arrange for "+first(s.owner)+" to come and take a look.",[JOBS[1]]:"We'd be happy to service your boiler.",[JOBS[2]]:"We'd be happy to carry out your landlord gas safety certificate.",[JOBS[3]]:first(s.owner)+" would need to visit for a free survey before giving an accurate quote.",[JOBS[4]]:"We'd be glad to help."}[f.jobType];
+ let b=`${hi}\n\nThanks for getting in touch with ${s.biz}. ${outside?`${f.postcode} is just outside the area we usually cover (${s.cov}), but I've passed your enquiry to ${first(s.owner)}, who will let you know if we can help.`:what} ${f.jobType!==JOBS[3]&&f.jobType!==JOBS[4]?priceLine(f.jobType)+' '+first(s.owner)+' will confirm the exact price.':''}\n\n`;
+ const fq=faq(all).replace(/^.*?will confirm the exact price\.\s*/,'');if(fq)b+=fq+'\n\n';
+ b+=miss.length?`So we can get this booked in, could you reply with:\n${miss.map(x=>'• '+x).join('\n')}\n\n`:`I've passed your request${f.preferredTime?' for '+f.preferredTime.toLowerCase():''} to ${first(s.owner)}, who will be in touch to confirm the appointment.\n\n`;
+ b+=`Kind regards,\n${s.biz}\nGas Safe registered ${s.gas} · ${s.phone}`;
+ return{fields:f,draft:{subject:'Re: '+subj,body:b},summary:(body.replace(/\s+/g,' ').slice(0,140))}}
+
+/* ---------- Claude brain ---------- */
+function bizFacts(){const s=ST();return `Business: ${s.biz}, a Gas Safe registered (number ${s.gas}) gas and heating engineer business in the UK, run by ${s.owner}. Business phone ${s.phone}. Hours: ${s.hours}. Postcode areas covered: ${s.cov}. Prices: boiler service from ${s.svc}; landlord gas safety certificate from ${s.cp12} per property; breakdown call-out from ${s.call} plus parts; boiler replacement needs a free survey. Other notes: ${s.extra||'none'}.`}
+const FIELDSPEC='"fields":{"name":string|null,"phone":string|null,"email":string|null,"postcode":string|null,"jobType":one of '+JSON.stringify(JOBS)+' or null,"preferredTime":string|null,"notes":string|null}';
+async function claudeBrain(ch,convo,f){
+ const style=ch==='call'?'This is a PHONE CALL: your reply is spoken aloud by a British text-to-speech voice. Use natural spoken British English, one to three short sentences, no lists, no symbols, say prices like "eighty-five pounds".':'This is an SMS conversation: reply in one short friendly text under 300 characters.';
+ const known=Object.fromEntries(Object.entries(f).filter(([k,v])=>!k.startsWith('_')&&v));
+ const prompt=`You are the AI receptionist for a UK gas and heating engineer, answering while they are out working. ${bizFacts()}
+${style}
+Your goals: answer routine questions from the business facts only (never invent prices, dates or availability); collect name, best phone number, property postcode, job type and preferred day/time, asking for one or two missing items at a time; never promise a fixed appointment, say ${first(ST().owner)} will confirm it; never give DIY repair instructions beyond checking boiler pressure or resetting per the manual; be warm and efficient. When everything is collected, read back a short summary and ask if there's anything else. If the customer says goodbye or has nothing else after the summary, close politely and set "end" true.
+If there is ANY hint of a gas smell or leak, a carbon monoxide alarm or CO symptoms, set "emergency" to "gas" or "co" (the system will then read the official safety script).
+Already known: ${JSON.stringify(known)}${ch==='call'&&$('callerid').value?' (caller ID: '+$('callerid').value+', confirm it is a good number rather than asking from scratch)':''}
+Conversation so far:
+${convo.filter(m=>m.who!=='sys').map(m=>(m.who==='cu'?'Customer: ':'Receptionist: ')+m.text).join('\n')}
+
+Reply with JSON only: {"reply":string,"emergency":"gas"|"co"|null,${FIELDSPEC},"complete":boolean (true once all five details are collected),"end":boolean,"summary":"one line for the engineer"}`;
+ const r=await cap.sample.json(prompt,{modelTier:'quick',cache:false});
+ const fx={};for(const[k,v]of Object.entries(r.fields||{}))if(v)fx[k]=v;
+ if(r.complete)fx._done=true;
+ return{reply:r.reply,fields:fx,emergency:r.emergency,complete:r.complete,end:r.end,summary:r.summary}}
+async function claudeEmail(from,subj,body){
+ const prompt=`You are the AI email assistant for a UK gas and heating engineer. ${bizFacts()}
+A customer emailed the business's private forwarding address. Write a reply for the engineer to approve: warm, professional British English, under 170 words, answer questions from the business facts only (never invent availability), ask for any missing details needed to book (phone, property address/postcode, preferred days/times), say ${first(ST().owner)} will confirm the appointment, sign off as "${ST().biz}". Plain text, no markdown.
+If there is any hint of a gas smell, leak or carbon monoxide, set "emergency".
+From: ${from}
+Subject: ${subj}
+
+${body}
+
+Reply with JSON only: {"subject":string,"body":string,"emergency":"gas"|"co"|null,${FIELDSPEC},"summary":"one line for the engineer"}`;
+ const r=await cap.sample.json(prompt,{modelTier:'quick',cache:false});
+ const fx={email:from};for(const[k,v]of Object.entries(r.fields||{}))if(v)fx[k]=v;
+ return{fields:fx,draft:{subject:r.subject||'Re: '+subj,body:r.body},emergency:r.emergency,summary:r.summary}}
+
+async function brain(ch,convo,f){
+ if(aiLive()){try{return await claudeBrain(ch,convo,f)}catch(e){if(e?.code==='not_granted'){ST().rules=true;save();aiBadge()}toast('Claude unavailable, using built-in rules')}}
+ return rulesBrain(ch,convo,f)}
+
+/* ---------- enquiries ---------- */
+function upsert(e){const i=S.enquiries.findIndex(x=>x.id===e.id);if(i<0)S.enquiries.unshift(e);else S.enquiries[i]=e;save();refreshAll()}
+function applyFields(e,fx){for(const[k,v]of Object.entries(fx||{}))if(v!==undefined&&v!==null&&v!=='')e[k]=v}
+function raiseAppt(e){
+ if(!e.jobType||e.urgency==='emergency'||S.appts.some(a=>a.eid===e.id))return;
+ const {date,slot}=parseWhen(e.preferredTime||'');
+ S.appts.push({id:uid(),eid:e.id,name:e.name||'Customer',phone:e.phone||'',postcode:e.postcode||'',type:e.jobType,date,slot,status:'requested'});
+ toast('Appointment request added to Bookings');save()}
+function parseWhen(t){const l=(t||'').toLowerCase(),d=new Date();let date='';
+ if(/today|tonight|asap|as soon/.test(l))date=dkey(d);
+ else if(/tomorrow/.test(l)){d.setDate(d.getDate()+1);date=dkey(d)}
+ else{const i=DAYS.findIndex(x=>l.includes(x)||l.includes(x.slice(0,3)+' '));if(i>=0){let n=(i-d.getDay()+7)%7||7;if(/next week/.test(l))n+=n<7&&i>d.getDay()?7:0;d.setDate(d.getDate()+n);date=dkey(d)}
+  else if(/next week/.test(l)){d.setDate(d.getDate()+((8-d.getDay())%7||7));date=dkey(d)}}
+ const slot=/morning|am\b/.test(l)?'Morning':/afternoon|pm\b/.test(l)?'Afternoon':/evening/.test(l)?'Evening':'';
+ return{date,slot}}
+function emergencyAlert(e,kind){
+ e.urgency='emergency';e.jobType=kind==='co'?'Suspected carbon monoxide':'Gas emergency';
+ if(!e._alerted){e._alerted=true;S.outbox.unshift({id:uid(),at:now(),to:ST().alert,text:`A9D ALERT: suspected ${kind==='co'?'carbon monoxide':'gas'} emergency reported by ${e.phone||e.email||'a customer'}${e.postcode?' at '+e.postcode:''}. Safety advice given, told to call 0800 111 999.`});
+  toast(`Emergency alert texted to ${first(ST().owner)} on ${ST().alert}`,true)}}
+
+/* ---------- voice / dictation ---------- */
+let voices=[];
+function fillVoices(){
+ const sel=$('voicepick');if(!sel)return;
+ voices=('speechSynthesis' in window)?speechSynthesis.getVoices():[];
+ const gb=voices.filter(v=>/en[-_]GB/i.test(v.lang)),others=voices.filter(v=>/^en/i.test(v.lang)&&!/en[-_]GB/i.test(v.lang));
+ let o=gb.map(v=>`<option value="b:${esc(v.name)}">${esc(v.name)} (British)</option>`).join('');
+ if(cap.tts)o+=['airy','rounded','glassy','buttery'].map(v=>`<option value="c:${v}">Claude voice: ${v}</option>`).join('');
+ o+=others.slice(0,8).map(v=>`<option value="b:${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+ sel.innerHTML=o||'<option value="">No voice available in this browser</option>';
+ if(ST().voice&&[...sel.options].some(x=>x.value===ST().voice))sel.value=ST().voice;
+ $('voicenote').textContent=gb.length?'Using a British voice from your browser.':cap.tts?'No British voice in this browser, so a Claude voice reads the replies.':'Replies are shown as text. Speech needs a browser with voices installed.';
+}
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=fillVoices;
+function speak(text){
+ if(!$('speakon').checked)return;
+ const v=$('voicepick').value||'';
+ try{
+  if(v.startsWith('c:')&&cap.tts){cap.tts.speak(text,{voice:v.slice(2),language:'en'}).catch(()=>{});return}
+  if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const vv=voices.find(x=>'b:'+x.name===v)||voices.find(x=>/en[-_]GB/i.test(x.lang));if(vv)u.voice=vv;u.lang='en-GB';u.rate=1.02;speechSynthesis.speak(u);return}
+  if(cap.tts)cap.tts.speak(text,{language:'en'}).catch(()=>{});
+ }catch(e){}
+}
+function stopSpeak(){try{speechSynthesis?.cancel()}catch(e){}try{cap.tts?.stop()}catch(e){}}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function canDictate(){return !!cap.dict||!!SR}
+let dictOn=false,recog=null;
+function dictate(input,btn,onDone){
+ if(dictOn){dictOn=false;try{cap.dict?cap.dict.stop():recog?.stop()}catch(e){}btn.classList.remove('pri');return}
+ dictOn=true;btn.classList.add('pri');stopSpeak();
+ const base=input.value?input.value+' ':'';
+ if(cap.dict){const d=cap.dict;let fin='';
+  d.onPartial(({text})=>{input.value=base+fin+text});
+  d.onFinal(({text})=>{fin+=text+' ';input.value=base+fin});
+  d.onState(({state})=>{if(state==='idle'){dictOn=false;btn.classList.remove('pri');if(input.value.trim())onDone()}});
+  d.start().catch(err=>{dictOn=false;btn.classList.remove('pri');toast(err?.code==='not_granted'?'Microphone not allowed. Type instead.':'Could not start the microphone.')});
+  return}
+ recog=new SR();recog.lang='en-GB';recog.interimResults=true;
+ recog.onresult=ev=>{input.value=base+[...ev.results].map(r=>r[0].transcript).join('')};
+ recog.onend=()=>{dictOn=false;btn.classList.remove('pri');if(input.value.trim())onDone()};
+ recog.onerror=()=>{dictOn=false;btn.classList.remove('pri')};
+ try{recog.start()}catch(e){dictOn=false;btn.classList.remove('pri')}
+}
+
+/* ---------- conversations (call + sms share the engine) ---------- */
+const live={call:null,sms:null};
+function greeting(){const s=ST(),h=new Date().getHours(),part=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+ return `${part}, you're through to ${s.biz}. ${first(s.owner)}'s ${isOpen()?'out on a job':'not available right now'}, so I'm the virtual receptionist. How can I help?`}
+function isOpen(){const d=new Date(),day=d.getDay(),h=d.getHours()+d.getMinutes()/60;if(day===0)return false;if(day===6)return h>=9&&h<13;return h>=8&&h<17.5}
+async function customerSays(ch,text){
+ const c=live[ch];if(!c||c.busy||!text.trim())return;
+ const e=c.e;e.transcript.push({who:'cu',text});c.busy=true;
+ if(!e.phone&&ch==='call'&&$('callerid').value)e.phone=$('callerid').value;
+ if(!e.phone&&ch==='sms')e.phone=$('smsfrom').value;
+ const em=emergencyCheck(text);
+ if(em){finishEmergency(ch,em);return}
+ render(ch);
+ const r=await brain(ch,e.transcript,c.f);
+ c.busy=false;
+ if(live[ch]!==c)return;
+ if(r.emergency==='gas'||r.emergency==='co'){finishEmergency(ch,r.emergency);return}
+ Object.assign(c.f,r.fields);applyFields(e,Object.fromEntries(Object.entries(r.fields).filter(([k])=>!k.startsWith('_'))));
+ if(r.summary)e.summary=r.summary;else if(!e.summary&&c.f.notes)e.summary=c.f.notes;
+ e.transcript.push({who:'ai',text:r.reply});
+ if(ch==='sms')S.outbox.unshift({id:uid(),at:now(),to:e.phone,text:r.reply});
+ if(r.complete||c.f._done){raiseAppt(e)}
+ upsert(e);render(ch);if(ch==='call')speak(r.reply);
+ if(r.end&&ch==='call')setTimeout(()=>{if(live.call===c)endCall()},2500);
+}
+function finishEmergency(ch,kind){
+ const c=live[ch],e=c.e;c.busy=false;
+ e.transcript.push({who:'sys',text:`Suspected ${kind==='co'?'carbon monoxide':'gas'} emergency: safety script given`});
+ let msg=EMS[kind];if(ch==='sms')msg+=' (Northern Ireland: 0800 002 001.)';
+ e.transcript.push({who:'ai',em:true,text:msg});
+ e.summary=`Caller reported a possible ${kind==='co'?'carbon monoxide problem':'gas leak'}: "${e.transcript.filter(m=>m.who==='cu').at(-1).text.slice(0,90)}". Safety script given, told to call 0800 111 999.`;
+ emergencyAlert(e,kind);c.f._done=true;
+ if(ch==='sms')S.outbox.unshift({id:uid(),at:now(),to:e.phone,text:msg});
+ upsert(e);render(ch);if(ch==='call')speak(msg);
+}
+function newConvo(ch){
+ const e={id:uid(),channel:ch,at:now(),name:'',phone:ch==='call'?$('callerid').value:$('smsfrom').value,postcode:'',jobType:'',preferredTime:'',urgency:'routine',status:'new',summary:'',transcript:[]};
+ live[ch]={e,f:{phone:ch==='call'?$('callerid').value:$('smsfrom').value},busy:false};return live[ch]}
+
+/* --- phone UI --- */
+let callState='idle';
+function startCall(){stopSpeak();callState='ringing';renderPhone();setTimeout(()=>{if(callState!=='ringing')return;callState='live';const c=newConvo('call');const g=greeting();c.e.transcript.push({who:'ai',text:g});renderPhone();speak(g);$('callin')?.focus()},1400)}
+function endCall(){stopSpeak();const c=live.call;if(c&&c.e.transcript.some(m=>m.who==='cu')){if(!c.e.summary)c.e.summary=c.e.transcript.filter(m=>m.who==='cu').map(m=>m.text).join(' ').slice(0,140);if(c.f._done||c.e.jobType)raiseAppt(c.e);upsert(c.e);toast('Call saved to the dashboard')}live.call=null;callState='ended';renderPhone()}
+function bubbles(list,busy){return list.map(m=>m.who==='sys'?`<div class="b sys">${esc(m.text)}</div>`:`<div class="b ${m.who==='cu'?'cu':'ai'}${m.em?' em':''}">${esc(m.text)}</div>`).join('')+(busy?'<div class="b ai typing">…</div>':'')}
+function renderPhone(){
+ const p=$('phone');if(!p)return;const s=ST();
+ if(callState==='live'&&live.call){const c=live.call;
+  p.innerHTML=`<div class="top"><b>${esc(s.biz)}</b><span>AI receptionist · on call</span></div>
+  ${c.e.urgency==='emergency'?'<div class="banner">Suspected emergency: National Gas Emergency Service <a href="tel:08001119999">0800 111 999</a></div>':''}
+  <div class="convo" id="cconvo">${bubbles(c.e.transcript,c.busy)}</div>
+  <form class="row" id="callform" style="margin-top:10px"><input id="callin" placeholder="Say something as the customer…" autocomplete="off" aria-label="What the customer says">${canDictate()?`<button type="button" id="callmic" aria-label="Speak">${ICON.mic}</button>`:''}<button class="pri" type="submit">Say</button></form>
+  <div class="btns" style="justify-content:center"><button class="end" id="endcall">End call</button></div>`;
+  const cv=$('cconvo');cv.scrollTop=cv.scrollHeight;
+ }else{
+  p.className='phone'+(callState==='ringing'?' ringing':'');
+  p.innerHTML=`<div class="top"><b>${callState==='ringing'?'Calling…':esc(s.biz)}</b><span>${callState==='ringing'?esc(s.phone):s.on?'Receptionist on: answers when you miss a call':'Receptionist off: calls go to voicemail'}</span></div>
+  <div class="ring">${ICON.call.replace('stroke="currentColor"','stroke="#fff"')}</div>
+  <p style="text-align:center;color:#9fb0dc">${callState==='ended'?'Call ended. It\'s on the dashboard.':'You are the customer. Ring the business to test it.'}</p>
+  <div class="btns" style="justify-content:center"><button class="pri" id="startcall" ${callState==='ringing'?'disabled':''}>${callState==='ended'?'Call again':'Ring the business'}</button>${callState==='ended'?'<a href="#dashboard"><button>See it on the dashboard</button></a>':''}</div>`;
+ }
+}
+function renderSms(){
+ const p=$('smsphone');if(!p)return;const s=ST(),c=live.sms;
+ p.innerHTML=`<div class="top"><b>${esc(s.biz)}</b><span>Texting ${esc(s.phone)}</span></div>
+ ${c&&c.e.urgency==='emergency'?'<div class="banner">Suspected emergency: call 0800 111 999</div>':''}
+ <div class="convo" id="sconvo">${c?bubbles(c.e.transcript,c.busy):'<div class="b ai" style="opacity:.7">Send a text to start.</div>'}</div>
+ <form class="row" id="smsform" style="margin-top:10px"><input id="smsin" placeholder="Text message…" autocomplete="off" aria-label="Text message">${canDictate()?`<button type="button" id="smsmic" aria-label="Dictate">${ICON.mic}</button>`:''}<button class="pri" type="submit">Send</button></form>
+ <div class="btns" style="justify-content:center"><button id="smsnew">New conversation</button></div>`;
+ const cv=$('sconvo');cv.scrollTop=cv.scrollHeight;
+ $('outbox').innerHTML=S.outbox.slice(0,12).map(o=>`<div class="item"><div class="ic">${ICON.sms}</div><div><div class="t">To ${esc(o.to)}</div><div class="s" style="-webkit-line-clamp:4">${esc(o.text)}</div></div><time>${ago(o.at)}</time></div>`).join('')||'<div class="empty">No texts yet.</div>';
+}
+function render(ch){ch==='call'?renderPhone():renderSms()}
+
+/* ---------- dashboard ---------- */
+let filt='all',sel=null;
+function kpis(){const t0=new Date();t0.setHours(0,0,0,0);const E=S.enquiries;
+ const today=E.filter(e=>e.at>=t0.getTime()).length,jobs=S.appts.length,em=E.filter(e=>e.urgency==='emergency').length,act=E.filter(e=>e.status==='new').length+S.appts.filter(a=>a.status==='requested').length+E.filter(e=>e.draft&&!e.draft.sent).length;
+ $('kpis').innerHTML=`<div class="kpi"><b>${today}</b><span>Enquiries today</span></div><div class="kpi"><b>${jobs}</b><span>Jobs captured</span></div><div class="kpi em"><b>${em}</b><span>Emergencies flagged</span></div><div class="kpi hot"><b>${act}</b><span>Need your attention</span></div>`}
+function statusTag(e){return e.urgency==='emergency'?'<span class="tag em">Emergency</span>':e.status==='new'?'<span class="tag new">New</span>':e.status==='booked'?'<span class="tag ok">Booked</span>':'<span class="tag">Done</span>'}
+function renderInbox(){
+ const q=$('q').value.toLowerCase();
+ const F=[['all','All'],['call','Calls'],['email','Emails'],['sms','Texts'],['new','New'],['emergency','Emergencies']];
+ $('filters').innerHTML=F.map(([k,l])=>`<button class="chip${filt===k?' on':''}" data-f="${k}">${l}</button>`).join('');
+ const L=S.enquiries.filter(e=>filt==='all'||e.channel===filt||(filt==='new'&&e.status==='new')||(filt==='emergency'&&e.urgency==='emergency'))
+  .filter(e=>!q||[e.name,e.postcode,e.jobType,e.summary,e.phone,e.email].join(' ').toLowerCase().includes(q))
+  .sort((a,b)=>(b.urgency==='emergency'&&b.status==='new')-(a.urgency==='emergency'&&a.status==='new')||b.at-a.at);
+ $('inbox').innerHTML=L.map(e=>`<button class="item${e.id===sel?' sel':''}${e.urgency==='emergency'?' em':''}" data-e="${e.id}"><div class="ic">${ICON[e.channel]}</div><div><div class="t">${esc(e.name||e.phone||e.email||'Unknown')}</div><div>${statusTag(e)}${e.jobType?`<span class="tag">${esc(e.jobType)}</span>`:''}${e.postcode?`<span class="tag">${esc(e.postcode)}</span>`:''}</div><div class="s">${esc(e.summary||'')}</div></div><time>${ago(e.at)}</time></button>`).join('')||'<div class="empty">Nothing here yet.</div>';
+ $('inboxnote').textContent=S.enquiries.length+' total';
+ const n=S.enquiries.filter(e=>e.status==='new').length;
+ document.querySelector('nav a[data-v=dashboard]').innerHTML='Dashboard'+(n?`<span class="n">${n}</span>`:'');
+}
+function renderDetail(){
+ const d=$('detail'),e=S.enquiries.find(x=>x.id===sel);
+ if(!e){d.innerHTML='<div class="empty">Pick an enquiry to see the details, the conversation and what to do next.</div>';return}
+ const ap=S.appts.find(a=>a.eid===e.id);
+ const rows=[['Channel',{call:'Phone call',email:'Email',sms:'Text message'}[e.channel]],['Received',new Date(e.at).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})],['Name',e.name],['Phone',e.phone],['Email',e.email],['Postcode',e.postcode],['Job',e.jobType],['Preferred time',e.preferredTime],['Appointment',ap?(ap.status==='confirmed'?'Confirmed ':'Requested ')+(ap.date?fmtDay(ap.date)+' '+(ap.slot||''):'(no date yet)'):'']].filter(r=>r[1]);
+ d.innerHTML=`<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><h2>${esc(e.name||e.phone||e.email||'Enquiry')}</h2><div>${statusTag(e)}</div></div>
+ ${e.urgency==='emergency'?'<div class="banner">Suspected gas emergency. The customer was told to leave, call 0800 111 999, and call 999 if anyone is unwell. Check in when it is safe.</div>':''}
+ <p>${esc(e.summary||'')}</p>
+ <dl class="f">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+ ${e.draft?`<div class="mail"><div class="h">${e.draft.sent?'Reply sent':'Draft reply, waiting for your approval'} · To ${esc(e.email||'')}</div><label for="dsubj">Subject</label><input id="dsubj" value="${esc(e.draft.subject)}" ${e.draft.sent?'disabled':''}><label for="dbody">Message</label><textarea id="dbody" rows="10" ${e.draft.sent?'disabled':''}>${esc(e.draft.body)}</textarea>${e.draft.sent?'':`<div class="btns"><button class="pri" data-a="send">Approve and send</button><button data-a="savedraft">Save changes</button></div>`}</div>`:''}
+ <div class="btns">${e.status==='new'?'<button class="dark" data-a="done">Mark as dealt with</button>':''}${!ap&&e.urgency!=='emergency'?'<button data-a="book">Create appointment</button>':''}${ap?'<a href="#bookings"><button>Open in bookings</button></a>':''}${e.phone?`<button data-a="copyphone">Copy number ${esc(e.phone)}</button>`:''}<button class="danger" data-a="del">Delete</button></div>
+ <h3 class="sec">Conversation</h3><div class="convo" style="margin-top:8px">${e.transcript.map(m=>m.who==='sys'?`<div class="b sys">${esc(m.text)}</div>`:`<div class="b ${m.who==='cu'?'cu':'ai'}${m.em?' em':''}"><span class="who">${m.who==='cu'?'Customer':e.channel==='email'?'Assistant':'Receptionist'}</span>${esc(m.text)}</div>`).join('')}</div>`;
+}
+
+/* ---------- email ---------- */
+const MAILS=[
+ ['Annual service','Boiler service','Hi, my combi boiler is due its annual service. Could someone come out next week? We\'re in LS6 2AB. Thanks, Sarah'],
+ ['Landlord, 2 flats','Gas safety certificates','Hello, I need CP12s for two rental flats in Headingley, LS6. Current ones expire on the 30th. What do you charge? Regards, Ahmed Khan 07700 900 812'],
+ ['No hot water','Urgent - no hot water','Our boiler has been showing E119 since this morning and there\'s no hot water. Pressure gauge is on zero. HX3 6AA. Please call 07700 900 377. Thanks Claire'],
+ ['Smell of gas','Gas smell?','Hi, there has been a smell of gas near our meter cupboard since last night. Is that something you could look at? BD9 4RT. Mike'],
+ ['Outside area','Boiler quote','Do you fit new boilers in Manchester M14? Looking for a quote. Thanks Jen']
+];
+function renderDrafts(){
+ const L=S.enquiries.filter(e=>e.channel==='email');
+ $('drafts').innerHTML=L.map(e=>`<button class="item${e.urgency==='emergency'?' em':''}" data-e="${e.id}"><div class="ic">${ICON.email}</div><div><div class="t">${esc(e.name||e.email)}</div><div>${e.urgency==='emergency'?'<span class="tag em">Emergency</span>':e.draft?.sent?'<span class="tag ok">Sent</span>':'<span class="tag warn">Draft ready</span>'}${e.jobType?`<span class="tag">${esc(e.jobType)}</span>`:''}</div><div class="s">${esc(e.draft?.body?.split('\n').filter(Boolean).slice(1,2).join(' ')||e.summary)}</div></div><time>${ago(e.at)}</time></button>`).join('')||'<div class="empty">No emails yet.</div>';
+}
+async function deliverMail(ev){
+ ev.preventDefault();const from=$('mfrom').value.trim(),subj=$('msubj').value.trim()||'(no subject)',body=$('mbody').value.trim();if(!body)return;
+ const btn=$('msend');btn.disabled=true;btn.textContent='Assistant is writing…';
+ const e={id:uid(),channel:'email',at:now(),email:from,name:'',phone:'',postcode:'',jobType:'',preferredTime:'',urgency:'routine',status:'new',summary:'',transcript:[{who:'cu',text:`Subject: ${subj}\n\n${body}`}]};
+ let r,em=emergencyCheck(subj+' '+body);
+ if(!em&&aiLive()){try{r=await claudeEmail(from,subj,body);em=r.emergency==='gas'||r.emergency==='co'?r.emergency:null}catch(x){toast('Claude unavailable, using built-in rules')}}
+ if(!r)r=rulesEmail(from,subj,body);
+ applyFields(e,r.fields);e.summary=r.summary||body.slice(0,140);
+ if(em){const s=ST();e.draft={subject:'Re: '+subj+' (urgent safety advice)',body:`${e.name?'Hi '+first(e.name):'Hello'},\n\nThank you for your email. What you describe could be a gas emergency, so please don't wait for us to visit.\n\n${EMS[em].replace(" I've alerted the engineer too.",'')}\n\nIn Northern Ireland, the gas emergency number is 0800 002 001.\n\n${first(s.owner)} has been alerted and will contact you once the supply has been made safe.\n\nKind regards,\n${s.biz}\n${s.phone}`};emergencyAlert(e,em);e.transcript.push({who:'sys',text:'Suspected emergency: safety reply drafted and engineer alerted'})}
+ else{e.draft=r.draft;raiseAppt(e)}
+ e.draft.sent=false;e.transcript.push({who:'ai',text:'Draft reply:\n\n'+e.draft.body});
+ upsert(e);btn.disabled=false;btn.textContent='Deliver to assistant';sel=e.id;openDetailModal(e.id);
+}
+function openDetailModal(id){
+ document.querySelector('.modal')?.remove();if($('detail-off')){$('detail').removeAttribute('id');$('detail-off').id='detail'}
+ sel=id;const m=document.createElement('div');m.className='modal';m.innerHTML='<div class="panel"><div id="mdetail"></div></div>';document.body.appendChild(m);
+ const swap=$('detail');swap.id='detail-off';swap.innerHTML='';$('mdetail').id='detail';renderDetail();
+ const close=()=>{if(!m.isConnected)return;m.remove();$('detail')?.removeAttribute('id');swap.id='detail';refreshAll()};
+ m.addEventListener('click',ev=>{if(ev.target===m)close()});
+ const c=document.createElement('button');c.textContent='Close';c.type='button';c.style.marginTop='12px';c.onclick=close;m.querySelector('.panel').appendChild(c);
+ document.addEventListener('keydown',function k(ev){if(ev.key==='Escape'){close();document.removeEventListener('keydown',k)}});
+}
+
+/* ---------- bookings ---------- */
+let wk=0;
+function renderBookings(){
+ const req=S.appts.filter(a=>a.status==='requested');
+ $('reqs').innerHTML=req.map(a=>`<div class="item"><div class="ic">${ICON.call}</div><div><div class="t">${esc(a.name)} · ${esc(a.type)}</div><div class="s">${esc(a.postcode)} ${esc(a.phone)} · asked for ${a.date?esc(fmtDay(a.date)+' '+(a.slot||'')):esc((S.enquiries.find(e=>e.id===a.eid)||{}).preferredTime||'no time given')}</div>
+  <div class="btns" style="margin-top:8px"><input type="date" id="d-${a.id}" value="${a.date}" style="width:auto" aria-label="Date"><select id="s-${a.id}" style="width:auto" aria-label="Time slot">${['Morning','Afternoon','Evening','8–10am','10–12pm','12–2pm','2–4pm','4–6pm'].map(x=>`<option${x===a.slot?' selected':''}>${x}</option>`).join('')}</select><button class="pri sm" data-c="${a.id}">Confirm and text customer</button><button class="sm danger" data-x="${a.id}">Decline</button></div></div><span class="tag warn">Requested</span></div>`).join('')||'<div class="empty">No requests waiting. New ones appear here from calls, emails and texts.</div>';
+ const st=new Date();st.setHours(0,0,0,0);st.setDate(st.getDate()-((st.getDay()+6)%7)+wk*7);
+ const days=[...Array(7)].map((_,i)=>{const d=new Date(st);d.setDate(d.getDate()+i);return dkey(d)});
+ $('wklabel').textContent='Week of '+st.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+ $('cal').innerHTML=days.map(k=>`<div class="day${k===dkey(new Date())?' today':''}"><h4>${fmtDay(k)}</h4>${S.appts.filter(a=>a.date===k&&a.status!=='declined').map(a=>`<button class="ap${a.status==='requested'?' req':''}" data-ae="${a.eid}"><b>${esc(a.slot||'Any time')}</b>${esc(a.name)}<br>${esc(a.type)} · ${esc(a.postcode)}</button>`).join('')}</div>`).join('');
+ const n=req.length;document.querySelector('nav a[data-v=bookings]').innerHTML='Bookings'+(n?`<span class="n">${n}</span>`:'');
+}
+function confirmAppt(id){
+ const a=S.appts.find(x=>x.id===id),s=ST();a.date=$('d-'+id).value;a.slot=$('s-'+id).value;
+ if(!a.date){toast('Pick a date first');return}
+ a.status='confirmed';const e=S.enquiries.find(x=>x.id===a.eid);if(e){e.status='booked'}
+ const txt=`${s.biz}: your ${a.type.toLowerCase()} is booked for ${fmtDay(a.date)}, ${a.slot.toLowerCase()}. ${first(s.owner)} (Gas Safe ${s.gas}) will text when on the way. Need to change it? Call ${s.phone}.`;
+ S.outbox.unshift({id:uid(),at:now(),to:a.phone||'customer',text:txt});save();refreshAll();toast('Confirmed. Text sent to '+(a.phone||'the customer'))}
+function sendReminders(){
+ const t=new Date();t.setDate(t.getDate()+1);const k=dkey(t),s=ST();
+ const L=S.appts.filter(a=>a.status==='confirmed'&&a.date===k);
+ L.forEach(a=>S.outbox.unshift({id:uid(),at:now(),to:a.phone,text:`Reminder from ${s.biz}: ${first(s.owner)} is due tomorrow (${a.slot.toLowerCase()}) for your ${a.type.toLowerCase()}. Reply R to rearrange.`}));
+ save();refreshAll();toast(L.length?`${L.length} reminder${L.length>1?'s':''} sent`:'No confirmed appointments tomorrow')}
+
+/* ---------- settings ---------- */
+const SF={biz:'s_biz',owner:'s_owner',gas:'s_gas',phone:'s_phone',hours:'s_hours',cov:'s_cov',svc:'s_svc',cp12:'s_cp12',call:'s_call',alert:'s_alert',extra:'s_extra'};
+function fillSettings(){for(const[k,id]of Object.entries(SF))$(id).value=ST()[k]||'';$('s_rules').checked=!!ST().rules}
+function header(){const s=ST();$('bizline').textContent=`${s.biz} · your 24/7 virtual office`;$('fwd').textContent=s.fwd;
+ $('ondot').className='dot'+(S.on?'':' off');$('ontext').textContent=S.on?'Answering calls':'Receptionist paused';aiBadge()}
+
+/* ---------- ideas ---------- */
+const CALLIDEAS=["My boiler's stopped working and there's no hot water","I'd like to book an annual boiler service","I'm a landlord and need a gas safety certificate","What are your opening hours?","How much is a boiler service?","I can smell gas in the kitchen","My carbon monoxide alarm is going off"];
+const SMSIDEAS=["Hi, can I book a boiler service?","Radiators are cold upstairs, can someone come?","Do you cover HD1?","Need a CP12 for my rental flat","There's a smell of gas by the meter"];
+
+/* ---------- routing + refresh ---------- */
+const VIEWS=['dashboard','calls','email','sms','bookings','assistant'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'dashboard';
+ document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+ if(v==='assistant')fillSettings();refreshAll()}
+function refreshAll(){header();kpis();renderInbox();renderDetail();renderDrafts();renderBookings();renderSms();if(callState!=='live')renderPhone()}
+
+let tt;function toast(msg,em){const b=$('toasts');b.innerHTML=`<div class="toast${em?' em':''}" role="status">${esc(msg)}</div>`;clearTimeout(tt);tt=setTimeout(()=>b.innerHTML='',em?6000:3200)}
+function copy(t){try{navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>toast(t))}catch(e){toast(t)}}
+
+/* ---------- events ---------- */
+$('callideas').innerHTML=CALLIDEAS.map(x=>`<button class="chip" data-say="${esc(x)}">${esc(x)}</button>`).join('');
+$('smsideas').innerHTML=SMSIDEAS.map(x=>`<button class="chip" data-text="${esc(x)}">${esc(x)}</button>`).join('');
+$('mailideas').innerHTML=MAILS.map((m,i)=>`<button class="chip" data-mail="${i}">${esc(m[0])}</button>`).join('');
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('button');if(!t)return;
+ if(t.id==='startcall'){if(!S.on){toast('Receptionist is paused. Turn it on at the top.');return}startCall()}
+ else if(t.id==='endcall')endCall();
+ else if(t.id==='callmic')dictate($('callin'),t,()=>{const v=$('callin').value;$('callin').value='';customerSays('call',v)});
+ else if(t.id==='smsmic')dictate($('smsin'),t,()=>{});
+ else if(t.dataset.say!==undefined){if(callState!=='live'){if(!S.on){toast('Receptionist is paused.');return}startCall();const say=t.dataset.say;const w=setInterval(()=>{if(callState==='live'){clearInterval(w);setTimeout(()=>customerSays('call',say),300)}},200)}else customerSays('call',t.dataset.say)}
+ else if(t.dataset.text!==undefined){if(!live.sms)newConvo('sms');customerSays('sms',t.dataset.text)}
+ else if(t.id==='smsnew'){live.sms=null;renderSms()}
+ else if(t.dataset.mail!==undefined){const m=MAILS[+t.dataset.mail];$('msubj').value=m[1];$('mbody').value=m[2];$('mfrom').value=m[2].match(/(Sarah|Ahmed|Claire|Mike|Jen)/)[1].toLowerCase()+'@example.com'}
+ else if(t.dataset.f){filt=t.dataset.f;renderInbox()}
+ else if(t.dataset.e){if(t.closest('#drafts')){openDetailModal(t.dataset.e)}else{sel=t.dataset.e;renderInbox();renderDetail();if(innerWidth<860)$('detail').scrollIntoView({behavior:'smooth'})}}
+ else if(t.dataset.ae){location.hash='dashboard';sel=t.dataset.ae;setTimeout(()=>{renderInbox();renderDetail()},0)}
+ else if(t.dataset.c)confirmAppt(t.dataset.c);
+ else if(t.dataset.x){const a=S.appts.find(x=>x.id===t.dataset.x);a.status='declined';save();refreshAll();toast('Request declined')}
+ else if(t.id==='remind')sendReminders();
+ else if(t.id==='wkprev'){wk--;renderBookings()}else if(t.id==='wknext'){wk++;renderBookings()}else if(t.id==='wknow'){wk=0;renderBookings()}
+ else if(t.id==='copyfwd')copy(ST().fwd);
+ else if(t.id==='onoff'){S.on=!S.on;save();header();renderPhone();toast(S.on?'Receptionist is answering again':'Receptionist paused: missed calls go to voicemail')}
+ else if(t.id==='reset'){S=seed();sel=null;live.call=live.sms=null;callState='idle';save();fillSettings();refreshAll();toast('Test data reset')}
+ else if(t.dataset.a){const e=S.enquiries.find(x=>x.id===sel);if(!e)return;const a=t.dataset.a;
+  if(a==='done'){e.status='actioned'}
+  else if(a==='book'){if(!e.jobType)e.jobType=JOBS[4];raiseAppt(e);location.hash='bookings'}
+  else if(a==='copyphone'){copy(e.phone);return}
+  else if(a==='del'){S.enquiries=S.enquiries.filter(x=>x!==e);S.appts=S.appts.filter(x=>x.eid!==e.id);sel=null;document.querySelector('.modal')?.remove();const off=$('detail-off');if(off){$('detail')?.removeAttribute('id');off.id='detail'}}
+  else if(a==='savedraft'||a==='send'){e.draft.subject=$('dsubj').value;e.draft.body=$('dbody').value;if(a==='send'){e.draft.sent=true;e.status=S.appts.some(x=>x.eid===e.id)?'new':'actioned';e.transcript.push({who:'ai',text:'Sent:\n\n'+e.draft.body});toast('Reply sent to '+(e.email||'customer')+' (simulated)')}else toast('Draft saved')}
+  save();refreshAll()}
+});
+document.addEventListener('submit',ev=>{
+ if(ev.target.id==='callform'){ev.preventDefault();const v=$('callin').value;$('callin').value='';customerSays('call',v)}
+ else if(ev.target.id==='smsform'){ev.preventDefault();const v=$('smsin').value;$('smsin').value='';if(!live.sms)newConvo('sms');customerSays('sms',v)}
+ else if(ev.target.id==='mailform')deliverMail(ev);
+ else if(ev.target.id==='setform'){ev.preventDefault();for(const[k,id]of Object.entries(SF))ST()[k]=$(id).value.trim();ST().rules=$('s_rules').checked;save();refreshAll();$('setnote').textContent='Saved. The receptionist will use this from the next call.';toast('Settings saved')}
+});
+$('q').addEventListener('input',renderInbox);
+$('voicepick').addEventListener('change',()=>{ST().voice=$('voicepick').value;save()});
+addEventListener('hashchange',route);
+fillVoices();route();
+setInterval(()=>{kpis();renderInbox()},60000);
+}
+</script>
+</body>
+</html>
