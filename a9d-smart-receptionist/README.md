@@ -1,27 +1,30 @@
 # A9D Smart Receptionist (test build)
 
-Your 24/7 AI-powered virtual office for gas and heating engineers.
-*Never miss another job while you're working on one.*
+An AI-powered virtual office that connects businesses, customers and AI agents through one platform.
 
-`index.html` is the whole app. It is one file and has no build step. Open it in a browser (Chrome works best) to test it.
+**Your business. Your AI assistant. Connected to the world of AI agents.**
+*Speak to your business. Automate your work. Stay connected.*
+
+`index.html` is the whole app, in one file with no build step. The demonstration business is A9D Production (AI services), with sample customers and prices.
 
 ## What you can test
 
 | Area | What it does |
 |---|---|
-| **Dashboard** | All calls, emails and texts in one inbox, with filters, search, KPIs, emergencies pinned to the top, and a detail panel with the full conversation |
-| **Voice receptionist** | Ring the business as a customer. The receptionist answers with a time-of-day greeting, speaks its replies in a British browser voice, answers questions about hours, prices, the area covered and Gas Safe registration, and collects job type, name, number, postcode and preferred time. Type or use the mic. |
-| **Email assistant** | Email Privacy Mode: a unique forwarding address, so the assistant only sees what's sent to it. Test emails produce a draft reply that you edit and approve before it's sent. |
-| **SMS assistant** | Text conversation with short replies, plus an outbox of confirmations, reminders and engineer alerts |
-| **Bookings** | Appointment requests from every channel. Pick a date and slot, confirm (this sends the customer a confirmation text), decline, view the week, or send tomorrow's reminders. |
-| **Emergency recognition** | Gas smells, leaks, CO alarms and CO symptoms trigger a fixed safety script (leave, 0800 111 999, 999 if unwell). The case is flagged and the engineer is sent an alert text. This check is deterministic and runs before any AI, so the safety advice can't vary from call to call. |
-| **My assistant** | Business name, engineer, Gas Safe number, hours, postcode areas, prices and notes. Every channel uses these. |
+| **Assistant** | Speak or type to your own assistant. It can catch you up, list bookings, find free slots, draft and send email replies, book or decline consultations, text customers, and approve or decline agent requests. Anything that sends, books or approves shows a **Confirm** card first. Replies can be read aloud. |
+| **Dashboard** | Every enquiry in one place (email, SMS, AI agents, phone) with filters, search, figures and full conversations |
+| **AI agents** | Agent inbox, **security and permissions** for each agent action (answer automatically / ask me first / never allow), a blocking rule for unverified agents, an identity requirement, a gateway simulator, and the planned MCP/API tool list |
+| **Email** | Email Privacy Mode forwarding address, and AI-drafted replies that you edit and approve |
+| **SMS** | Customer texting with booking requests, plus an outbox of confirmations and reminders |
+| **Bookings** | Consultation requests from every channel. Confirm, decline, view the week and send reminders |
+| **Phone module** | Optional future module, shown as a preview only |
+| **Setup** | Business details, services and prices, booking days and times, voice. Also shows what works in this build, and the plan and modules |
 
 ## AI modes
-- **In Claude (artifact link):** replies are written by Claude, with Claude voices and dictation available.
-- **Opened as a local file:** built-in rules handle the conversation and slot-filling, the browser's en-GB voice speaks, and Chrome speech recognition is used for the mic.
+- **Opened in Claude (artifact link):** Claude runs the assistant with tool use, and writes the SMS, phone and email replies. Claude voices and dictation are available.
+- **Opened as a local file:** built-in rules handle commands and conversations, using the browser's voices and Chrome speech recognition.
 
-Data stays in your browser's localStorage. **My assistant → Reset all test data** restores the sample data.
-
-## Not yet live
-This build does not connect to telephony (e.g. a Twilio number with call forwarding on no-answer), a real inbound mail domain, an SMS gateway or calendar sync. Calls, emails and texts are simulated in the page.
+## Not live yet
+- No real agent connectivity: the API and MCP endpoints shown are planned.
+- No inbound email domain, SMS gateway, telephony or calendar sync.
+- No permanent storage: data stays in the browser (Setup → Reset all test data restores the samples).
